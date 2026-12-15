@@ -1,0 +1,16 @@
+.git
+.gitignore
+.npmrc
+.env*
+**/*.key
+**/*.pem
+**/node_modules
+**/worlds
+**/__pycache__
+**/.venv
+docs
+moth/art
+moth/previews
+moth/tests
+README.md
+serve.py

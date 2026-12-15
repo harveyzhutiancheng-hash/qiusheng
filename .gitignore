@@ -1,5 +1,6 @@
 # Dependencies, room saves and machine settings
 node_modules/
+dist/
 worlds/
 *.json.new
 *.env

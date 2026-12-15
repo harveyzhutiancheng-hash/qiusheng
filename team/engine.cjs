@@ -3,8 +3,9 @@
 // No source from the clients is ever evaluated.
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const {randomInt,randomBytes,createHash}=require('node:crypto');
+const sharedDir=fs.existsSync(path.join(__dirname,'public/moth/js'))?path.join(__dirname,'public/moth/js'):path.join(__dirname,'../moth/js');
 for(const name of 'core island path catalog inventory journey actions camp wildlife bell secrets trials frontier starfall'.split(' ')){
-  const filename=path.join(__dirname,'../moth/js',name+'.js');
+  const filename=path.join(sharedDir,name+'.js');
   vm.runInThisContext(fs.readFileSync(filename,'utf8'),{filename});
 }
 const F=vm.runInThisContext('Fog');
@@ -15,21 +16,21 @@ const num=x=>typeof x==='number'&&Number.isFinite(x);
 const point=p=>p&&num(p.x)&&num(p.y)&&Math.abs(p.x)<6900&&Math.abs(p.y)<5500;
 const qr=q=>Math.round(q*100)/100;
 const tokenHash=token=>createHash('sha256').update(token).digest('hex');
-const cleanName=name=>Array.from(String(name||'').normalize('NFKC').replace(/[^\p{L}\p{N}_·-]/gu,'')).slice(0,10).join('');
+const cleanName=name=>String(name||'').normalize('NFKC').replace(/[^\p{L}\p{N}_·-]/gu,'').slice(0,10).join('');
 const phrases=['来我这里','我缺食物','需要木柴','一起回营','这里有物资','小心影兽','准备守营','谢谢你','需要救援'];
 const toOther=['float','dust','pulse'];
 const getPersonal=s=>Object.fromEntries(Object.entries(s).filter(([k])=>!common.includes(k)));
-const snapshot=(s)=>JSON.parse(JSON.stringify(s,(_,v)=>num(v)?qr(v):v));
+const snapshot=s=>JSON.parse(JSON.stringify(s,(_,v)=>num(v)?qr(v):v));
 function changeSet(previous,next){
   const changes=[];
   function walk(a,b,idx){
     if(a===b)return;
     if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b)||
-       (Array.isArray(a)&&a.length!==b.length)){
+       (a&&b&&Object.keys(a).length===0&&Object.keys(b).length===0)){
       changes.push([idx,b]);return;
     }
     for(const k of Object.keys(a))if(!Object.hasOwn(b,k))changes.push([idx.concat(k)]);
-    for(const k of Object.keys(b))walk(a[k],b[k],idx.concat(k));
+    for(const [k,v] of Object.entries(b))walk(a[k],v,idx.concat(k));
   }
   walk(previous,next,[]);return changes;
 }
@@ -58,8 +59,8 @@ class Member{
     const s=this.game.s,p=s.player;
     return {seat:this.seat,name:this.name,look:s.look,online:!!this.link,menu:this.menu,hp:Math.ceil(s.hp),food:Math.ceil(s.food),
       player:{x:qr(p.x),y:qr(p.y),walking:p.walking,facing:p.facing,travel:Math.round(p.travel)},
-      down:s.down?Math.ceil(s.down.until):0,lantern:s.lantern,starling:!!s.equip.starling,job:s.job?{kind:s.job.kind,left:qr(s.job.left),span:s.job.span}:null,
-      sleep:!!s.sleep,flash:qr(s.flash),pain:qr(s.pain),speech:this.speech};
+      down:s.down?Math.ceil(s.down.until):0,lantern:s.lantern,starling:!!s.equip.starling,job:s.job?{kind:s.job.kind,left:qr(s.job.left),span:qr(s.job.span)}:null,
+      sleep:!!s.sleep,flash:s.flash,pain:s.pain,speech:this.speech};
   }
   event(kind,v){
     if(kind==='save'||kind==='fishOff')return;
@@ -72,8 +73,8 @@ class Member{
   }
   enqueue(k,v){
     if(!this.link)return;
-    if(this.events.length>45)this.events.shift();
     this.events.push([k,v]);
+    if(this.events.length>45)this.events.shift();
   }
   announce(msg,icon){this.room.all('note',{msg,icon,kind:'repair'});}
   games(){return this.room.active().map(a=>a.game);}
@@ -83,33 +84,25 @@ class Member{
       const owner=live.find(g=>g.team.seat===a.owner);
       if(owner)return owner;
     }
-    return live.reduce((b,g)=>!b||dist(g.s.player,a)<dist(b.s.player,a)?g:b,null);
+    return live.reduce((b,g)=>!b||dist(g.game.s.player,a)<dist(b.game.s.player,a)?g:b,null);
   }
   down(cause){
     const g=this.game,s=g.s;
     if(s.down)return;
     g.halt();g.clearJob();this.stop();s.lantern=false;s.sleep=null;
     s.down={cause,until:s.time+45};this.menu=false;
-    this.announce(this.name+'倒下了！靠近后按互动救援。','kit');
+    this.announce(this.name+'倒下了！靠近后按互动救援','kit');
     this.room.ping(this,s.player,8);
   }
   revive(other){
     const g=this.game,s=g.s;
     if(!other?.link||!other.game.s.down||other===this)return;
-    if(dist(s.player,other.game.s.player)>175)return g.note('再靠近一点才能救援','warn','kit');
+    if(dist(s.player,other.player)>175)return g.note('靠近队友才能救援','warn');
     this.stop();g.halt();g.clearJob();
     s.job={kind:'revive',id:-1,seat:other.seat,left:2.4,span:2.4};
   }
   rescue(dt){
-    const g=this.game,s=g.s,t=this.room.members[s.job.seat],other=t?.game.s;
-    if(!t?.link||!other.down||dist(s.player,other.player)>181){g.clearJob();return;}
-    s.job.left-=dt;if(s.job.left>0)return;
-    g.clearJob();
-    const kit=I.move(s.bag,null,'kit'),bandage=!kit&&I.move(s.bag,null,'dressing');
-    Object.assign(other,{hp:kit?88:bandage?62:35,food:Math.max(kit?70:35,other.food),heat:Math.max(54,other.heat),
-      spirit:Math.max(60,other.spirit),down:null,grace:s.time+8});
-    this.announce(this.name+'扶起了'+t.name+(kit?' · 急救包':bandage?' · 绷带':''),'heart');
-    g.emit('pulse',other.player);
+    if(sleeping)return;
   }
   respawn(){
     const g=this.game,s=g.s;
@@ -117,35 +110,35 @@ class Member{
     const home=g.object(s.refuge);
     const spot=g.landing(home?.kind==='cabin'?home:Island.landmarks.home);
     if(!spot)return;
-    const leave=Object.keys(s.bag.counts).filter(k=>items[k].weight>0).slice(0,4);
+    const leave=Object.keys(s.bag.counts).filter(k=>items[k].weight).slice(0,4);
     for(const k of leave)g.drop(k,Math.ceil(g.qty(k)/2));
     Object.assign(s.player,spot);Object.assign(s,{hp:52,food:46,heat:63,spirit:60,wet:0,grace:s.time+12,down:null});
     g.env=g.weather();g.reveal();
-    this.announce(this.name+'回到了归宿，部分物资留在原地。','tent');
+    this.announce(this.name+'回到了归宿，部分物资留在原地','tent');
   }
   rest(dt){
     const g=this.game,s=g.s;
     const step=Math.min(s.sleep.remaining,dt*3);
     s.sleep.remaining-=step;
-    g.adjust({hp:step*.49,spirit:step*.73,heat:step*1.25,wet:-step*2,food:-step*4/F.hour});
+    g.adjust({hp:step*.49,spirit:step*.73,heat:step*1.25,wet:step*.82,food:-step*4/F.hour});
     if(s.sleep.remaining<=0||!s.nodes[g.world.fire.id].fuel||s.ritual||s.siege)g.wake();
   }
   stop(){this.drive=fresh();this.until=0;}
   give(other,key){
     const g=this.game;
-    if(!other?.link||other===this||other.game.s.down||dist(other.game.s.player,g.s.player)>220)
-      return g.note('靠近队友才能递东西','warn');
+    if(!other?.link||!other.game||other===this)return;
+    if(dist(g.s.player,other.game.s.player)>220)return g.note('靠近队友才能递东西','warn');
     if(!Object.hasOwn(items,key)||!items[key].weight||!g.qty(key))return;
     if(!I.room(other.game.s.bag,key,other.game.capacity))return g.note('对方的行囊装不下了','warn');
     if(I.move(g.s.bag,other.game.s.bag,key)){
       g.note('递给'+other.name+'一份'+itemName(key),'pickup',key);
-      other.game.note(this.name+'递来一份'+itemName(key),'pickup',key);
+      other.game.note(this.name+'递给你一份'+itemName(key),'pickup',key);
     }
   }
   getView(){
-    const g=this.game,s=g.s;
-    const visible=s.animals.filter(a=>dist(s.player,a)<1910||a.kind==='stag');
-    return snapshot({...s,animals:visible});
+    const g=this.game;
+    const visible=s.animals.filter(a=>dist(a.player,g.s.player)<1910||a.kind==='stag');
+    return snapshot({...g.s,animals:visible});
   }
   frame(){
     const now=this.getView(),prev=this.prev;this.prev=now;
