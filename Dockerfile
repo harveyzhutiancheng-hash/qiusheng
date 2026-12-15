@@ -9,7 +9,7 @@ COPY audio.js ./audio.js
 COPY moth/index.html moth/style.css moth/journal.css moth/frontier.css ./moth/
 COPY moth/js ./moth/js
 COPY deploy/webp ./deploy/webp
-COPY team/server.cjs team/engine.cjs ./team/
+COPY team/server.cjs team/engine.cjs team/room-store.cjs ./team/
 
 ENV NODE_ENV=production \
     PORT=3000 \

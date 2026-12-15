@@ -173,3 +173,4 @@ test('persistent world resume, winter gear and no ticking while empty',()=>{
   assert(a.frame().state);assert(a.frame().diff);
 });
 console.log(tests+' room simulation checks passed');
+require('./room-store.test.cjs');

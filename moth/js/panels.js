@@ -283,7 +283,7 @@ Fog.Panels=(()=>{
         section('让营地自己产出','水井加速附近的菜畦。兔舍用麦子或胡萝卜换绒棉和肥料。蜂箱在小屋附近更快产蜜，哨塔会自动驱雾。')+
         section('群岛远征','手记切到远征，前往四座驿站。交材料后，分别校正风轮、点亮星图、配对花果和调炉水，解锁航线与营地加成。回营地或驿站附近，从地图搭乘气球。')+
         section('三波守营','搭营旗，备好篝火和灯油。影兽会咬坏围栏，靠近营旗时用木头修补。三波全部挡下就能获得勋章和材料。')+
-        section('和朋友一起','按 T 组队。向朋友发房间码或邀请链接。进房后共用营地、资源、信物和地图。用行囊递东西，靠近倒下的朋友按互动救人。所有在线队员都打开菜单时才会暂停。')+
+        section('和朋友一起','按 T 组队。向朋友发房间码或邀请链接。进房后共用营地、资源、信物和地图。用行囊递东西，靠近倒下的朋友按互动救人。所有在线队员都打开菜单时才会暂停。全员连续离线 15 分钟，房间和小队进度会被清除。')+
         section('捞鱼与晾晒','拿到捞鱼网后点河里的鱼群，在鱼漂进入金色区域时再互动。把两条银鳟挂上晾晒架，晴天要等 72 秒，雨雪天暂停计时。')+
         section('黑暗里有眼睛','火光能保护你。黑暗会损耗心神，影兽会靠近。提灯的闪光一次消耗 12 点灯火，能把它们逼退。松脂和夜光菇可以直接补充灯火。')+
         section('灯蛾和狐狸','不摘夜光菇，在夜里熄灯站在它旁边三秒，灯蛾会送来灯火。喂给红狐一条银鳟或两枚山莓，能换来一天的陪伴。')+
@@ -299,7 +299,7 @@ Fog.Panels=(()=>{
       return '<div class="wardrobe" role="group" aria-label="选择角色">'+Fog.cast.map((c,i)=>
         '<button data-act="'+(teaming?'chooseLook':'look')+'" data-id="'+i+'" aria-pressed="'+(i===selected)+'" style="--role:'+c.color+'" '+(locked?'disabled':'')+'>'+
         art(c.key+'stand')+'<span>'+c.name+'</span></button>').join('')+'</div>'+
-        '<p class="roleNote">'+(selected==null?'自动分配不同角色，也可以点头像自己选。':Fog.cast[selected].skill+
+        '<p class="roleNote">'+(selected==null?'新队员可以自选角色，归队时沿用原角色。':Fog.cast[selected].skill+
         (locked&&!teaming?' · 到营地或小屋旁换人':''))+'</p>';
     }
     health(){
@@ -336,12 +336,12 @@ Fog.Panels=(()=>{
       if(!n.active){
         const input=(id,label,value,max,hint)=>'<label>'+label+'<input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="'+id+'" maxlength="'+max+'" placeholder="'+hint+'" value="'+escape(value)+'"></label>';
         return this.wardrobe(true)+'<p class="partyMode">最多 4 人 · '+(this.game.hard?'寒潮挑战':'普通旅途')+'</p>'+
-          '<div class="teamForm">'+input('nickname','你的名字',n.nickname,10,'留空使用默认昵称')+
+          '<div class="teamForm">'+input('nickname','你的名字',n.nickname,10,'归队填原昵称，新玩家可留空')+
           row(primary(n.busy?'正在登岛…':'创建新小队','createTeam','',n.busy))+
           '<div class="rule">或加入朋友的小队</div>'+input('codeInput','房间码',n.invite,10,'朋友发来的 6 位码')+
           row(button('加入小队','joinTeam','',n.invite?'primary':'',n.busy),n.recent?button('归队 '+escape(n.recent),'returnTeam','','',n.busy):'')+'</div>'+
           (n.error?'<p class="netError">'+escape(n.error)+'</p>':'')+
-          note('单人存档会保留。小队有独立的岛和进度，最后一人离开后保留 7 天。');
+          note('同一房间用原昵称可接回角色和行囊，原窗口会下线。只把链接给信任的朋友。全员离线满 15 分钟后清除小队进度。');
       }
       const s=this.s;
       const roster=n.people.map(a=>{
@@ -357,11 +357,11 @@ Fog.Panels=(()=>{
         '<div class="roster">'+roster+'</div>'+
         '<div class="signals">'+Fog.shouts.slice(0,8).map((message,index)=>button(message,'signal',String(index))).join('')+'</div>'+
         (n.signal?row(button('定位 '+escape(n.signal.name)+' 的集结点','toSignal')):'')+
-        note(n.unstored?'存储不可用，刷新后会失去队员身份。':'靠近后可在行囊递东西。离开后用同一浏览器归队，空位为原队员保留。')+
+        note((n.unstored?'浏览器无法保存，请记住房间码和昵称。':'换设备用原昵称归队。')+'知道房间码和昵称就能接手角色，请只邀请信任的朋友。全员离线满 15 分钟后解散。')+
         row(primary('回到岛上','close'),button('离开小队','teamMenu','','text'));
     }
     leave(){
-      return mainArt('tent')+'<h3>回到单人旅途？</h3>'+note('队友可以继续玩。小队存档在无人在线后保留 7 天，你的位置仍然留着。')+
+      return mainArt('tent')+'<h3>回到单人旅途？</h3>'+note('队友可以继续玩。全员离线满 15 分钟后，房间和小队进度会被清除。期间有人归队就会取消倒计时。')+
         row(button('留下','teamBack'),primary('回到单人','leaveTeam'));
     }
     down(){

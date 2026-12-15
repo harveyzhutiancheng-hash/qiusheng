@@ -6,6 +6,9 @@
   Fog.shouts=['来我这里','我缺食物','需要木柴','一起回营','这里有物资','小心影兽','准备守营','谢谢你','需要救援'];
   function get(k){try{return localStorage.getItem('moth.crew.'+k)||'';}catch{return '';}}
   function put(k,v){try{localStorage.setItem('moth.crew.'+k,v);return true;}catch{return false;}}
+  function forget(k){try{localStorage.removeItem('moth.crew.'+k);}catch{}}
+  // A default name from an earlier island could claim a stranger's seat.
+  const suggestedName=name=>/^守灯人\d+$/.test(name)?'':name;
   const clean=raw=>String(raw||'').trim().toUpperCase().replace(/[\s-]/g,'');
   const invitation=()=>clean(location.hash.match(/^#team=([2-9a-z]{6})$/i)?.[1]);
   function apply(root,changes){
@@ -22,7 +25,7 @@
     constructor(app){
       this.app=app;this.code='';this.people=[];this.seat=0;this.ws=null;
       this.connected=false;this.busy=false;this.retries=0;this.error='';
-      this.preferred=null;this.nickname=get('name');this.recent=get('recent');this.invite=invitation();
+      this.preferred=null;this.nickname=suggestedName(get('name'));this.recent=get('recent');this.invite=invitation();
       this.memory={};this.clock=0;
       window.addEventListener('hashchange',()=>{
         if(this.active||!invitation())return;
@@ -59,6 +62,17 @@
       if(!this.active||this.connected||this.busy||this.blocked)return;
       clearTimeout(this.retry);this.connect('resume',this.code);
     }
+    forgetRoom(code){
+      // Only the server can confirm expiry. A network error or full room is
+      // not a reason to discard a valid seat, including one in another tab.
+      delete this.memory[code];forget(code);
+      if(this.recent===code)this.recent='';
+      if(get('recent')===code)forget('recent');
+      try{if(sessionStorage.getItem('moth.active')===code)sessionStorage.removeItem('moth.active');}catch{}
+      if(invitation()===code){
+        try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+      }
+    }
     async copy(){
       try{await navigator.clipboard.writeText(this.link);this.app.hud.toast('邀请链接已复制，发给朋友就能加入','pickup','friends');}
       catch{const input=$('inviteUrl');if(input){input.hidden=false;input.focus();input.select();}}
@@ -84,7 +98,14 @@
       ws.onmessage=({data})=>{
         if(ws!==this.ws)return;
         const m=JSON.parse(data);
-        if(m.type==='error'){this.error=m.reason;this.blocked=true;this.redraw();return;}
+        if(m.type==='error'){
+          if(m.kind==='roomGone'&&code){
+            this.forgetRoom(code);
+            if(action==='resume')this.invite='';
+            if(this.active){this.leave();app.open('team');}
+          }
+          this.error=m.reason;this.blocked=true;this.redraw();return;
+        }
         if(m.type==='pong'){this.latency=performance.now()-m.t;return;}
         if(m.type==='welcome'){
           clearTimeout(this.connectTimeout);
@@ -96,7 +117,7 @@
       ws.onclose=e=>{
         if(ws!==this.ws)return;
         clearTimeout(this.connectTimeout);this.ws=null;this.connected=this.busy=false;
-        if(e.code===4002){this.error='已在另一个窗口归队';this.blocked=true;}
+        if(e.code===4002){this.error='这个角色已在其他窗口或设备登录';this.blocked=true;}
         if(this.active&&!this.blocked){
           app.clearInput();this.error='信号中断，正在重新连接…';
           this.retry=setTimeout(()=>this.reconnect(),Math.min(8000,600*1.7**this.retries++));
@@ -110,7 +131,7 @@
         app.save();this.solo=app.game.s;
       }
       this.code=this.recent=m.code;this.seat=m.seat;this.memory[m.code]=m.token;
-      this.nickname=m.frame.people[m.seat].name;
+      this.nickname=suggestedName(m.frame.people[m.seat].name);
       this.unstored=!put(m.code,m.token);put('name',this.nickname);put('recent',m.code);
       try{sessionStorage.setItem('moth.active',this.code);
         history.replaceState(null,'','#team='+this.code);}catch{}

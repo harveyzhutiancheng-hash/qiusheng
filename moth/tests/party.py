@@ -182,9 +182,42 @@ def test(browser):
     panel(a,'returnTeam')
     verify(a,f"Fog.play.net.connected&&Fog.play.net.seat===0&&Fog.play.game.s.seed==={seed}&&Fog.play.game.s.structures.length===1")
     stage('solo untouched, leave and return to room passed')
-    assert not errors, errors[:6]
-    for p in players:
+    # A new browser has the link and name but no access to the previous profile.
+    # The earlier owner moved and paid for a floor, so the recovered character
+    # must match more than just the name.
+    previous=b.evaluate("""()=>{
+      const s=Fog.play.net.auth;
+      return [s.player.x,s.player.y,s.look,s.bag.counts.wood,s.stats.built];
+    }""")
+    assert previous[2]==1 and previous[3]==before and previous[4]==1
+    def claim():
+        fresh=spawn(browser,4,link)
+        assert not fresh.evaluate("Fog.play.net.recent")
+        fresh.fill('#nickname','青禾')
+        panel(fresh,'chooseLook','3')
+        panel(fresh,'joinTeam')
+        verify(fresh,f"Fog.play.net.connected&&Fog.play.net.seat===1&&Fog.play.game.s.seed==={seed}")
+        verify(fresh,"Fog.play.net.people.length===4&&Fog.play.game.s.structures[0]?.owner===1")
+        assert fresh.evaluate("""()=>{
+          const s=Fog.play.net.auth;
+          return [s.player.x,s.player.y,s.look,s.bag.counts.wood,s.stats.built];
+        }""")==previous
+        return fresh
+    other=claim()
+    verify(b,"!Fog.play.net.connected&&Fog.play.net.blocked")
+    verify(other,"Fog.play.net.people.filter(a=>a.online).length===4")
+    b.reload(wait_until='domcontentloaded',timeout=240000)
+    b.wait_for_function("window.READY",timeout=300000)
+    verify(b,"!Fog.play.net.active&&Fog.play.net.error.includes('归队凭证')")
+    verify(other,"Fog.play.net.connected&&Fog.play.net.seat===1")
+    stage('same name took over a full room, exact player state restored, stale reconnect safely refused')
+    for p in [*players,other]:
         p.close()
+    again=claim()
+    verify(again,"Fog.play.net.people.filter(a=>a.online).length===1")
+    stage('after everyone disconnected a clean browser recovered the same character and world')
+    again.close()
+    assert not errors, errors[:6]
     stage('party browser tests passed')
 
 with sync_playwright() as playwright:

@@ -2,15 +2,12 @@
 const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
-const {randomInt}=require('node:crypto');
+const {RoomStore,validCode}=require('./room-store.cjs');
 const {WebSocketServer,WebSocket}=require('ws');
 const {Room}=require('./engine.cjs');
 
-const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const validCode=code=>typeof code==='string'&&/^[2-9A-HJ-NP-Z]{6}$/.test(code);
 const root=path.resolve(__dirname,'..');
 const webRoot=process.env.FOG_PUBLIC||(fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):root);
-const expiry=7*24*60*60*1000;
 const saveDir=process.env.FOG_WORLDS||path.join(__dirname,'worlds');
 const port=Number(process.env.PORT||process.env.FOG_PORT||(webRoot!==root?3000:8786));
 const host=process.env.FOG_HOST||(webRoot!==root?'0.0.0.0':'127.0.0.1');
@@ -28,45 +25,8 @@ function originAllowed(req){
     return ['http:','https:'].includes(parsed.protocol)&&hosts.includes(parsed.host);
   }catch{return false;}
 }
-fs.mkdirSync(saveDir,{recursive:true,mode:0o700});
-const rooms=new Map(),rates=new Map();
-const worldFile=id=>path.join(saveDir,id+'.json');
-function save(room){
-  try{
-    const target=worldFile(room.code);
-    fs.writeFileSync(target+'.new',JSON.stringify(room.dump()),{mode:0o600});
-    fs.renameSync(target+'.new',target);return true;
-  }catch(e){
-    console.error('World write failed',e.code);
-    room.all('note',{msg:'服务器存档暂不可用，请稍后再离开','warn':true,kind:'warn',icon:'book'});
-    return false;
-  }
-}
-function freshCode(){
-  let id;
-  do{id=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');}
-  while(rooms.has(id)||fs.existsSync(worldFile(id)));
-  return id;
-}
-function read(code){
-  if(rooms.has(code))return rooms.get(code);
-  const file=worldFile(code),stat=fs.statSync(file,{throwIfNoEntry:false});
-  if(!stat||Date.now()-stat.mtimeMs>=expiry)return null;
-  const data=JSON.parse(fs.readFileSync(file,'utf8'));
-  if(data.v!==1)return null;
-  const room=new Room(code,data.s.mode,data);
-  rooms.set(code,room);return room;
-}
-function prune(){
-  const t=Date.now();
-  for(const filename of fs.readdirSync(saveDir)){
-    const id=filename.slice(0,6);
-    if(!validCode(id)||filename!==id+'.json'||rooms.has(id))continue;
-    const p=worldFile(id);
-    if(t-fs.statSync(p).mtimeMs>expiry)fs.unlinkSync(p);
-  }
-  for(const [k,v] of rates)if(t-v.start>120000)rates.delete(k);
-}
+const store=new RoomStore(saveDir);
+const rooms=store.rooms,rates=new Map();
 function accept(key,max,ms){
   const t=Date.now();
   if(!rates.has(key)||t-rates.get(key).start>=ms)rates.set(key,{start:t,n:0});
@@ -117,8 +77,8 @@ server.on('upgrade',(req,socket,head)=>{
 function send(ws,data){
   if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));
 }
-function refuse(ws,reason){
-  send(ws,{type:'error',reason});ws.close(4003,'refused');
+function refuse(ws,reason,kind){
+  send(ws,{type:'error',reason,kind});ws.close(4003,'refused');
 }
 wss.on('connection',(ws,ip)=>{
   ws.alive=true;
@@ -128,9 +88,7 @@ wss.on('connection',(ws,ip)=>{
   ws.on('error',()=>ws.terminate());
   ws.on('close',()=>{
     clearTimeout(start);
-    if(member?.link===ws){
-      const room=member.room;room.leave(member,ws);save(room);
-    }
+    if(member)store.disconnect(member,ws);
   });
   ws.on('message',(raw,binary)=>{
     const now=Date.now();
@@ -147,16 +105,16 @@ wss.on('connection',(ws,ip)=>{
         if(!create&&!validCode(m.code))return refuse(ws,'请核对 6 位房间码');
         if(create&&!accept('create:'+ip,12,600000))return refuse(ws,'创建得太频繁，先回已有的小队吧');
         if(rooms.size>=32&&(create||!rooms.has(m.code)))return refuse(ws,'岛上的船都满了，稍后再来');
-        const code=create?freshCode():m.code;
-        const room=create?new Room(code,m.mode==='winter'?'winter':'island'):read(code);
-        if(!room)return refuse(ws,'找不到这座岛，请检查房间码或过期时间');
+        const code=create?store.freshCode():m.code;
+        const room=create?new Room(code,m.mode==='winter'?'winter':'island'):store.read(code);
+        if(!room)return refuse(ws,'房间不存在或已解散。全员离线满 15 分钟后，房间和进度会被清除。','roomGone');
         const token=typeof m.token==='string'&&m.token.length===32?m.token:null;
         const joined=room.enter(ws,m.name,token,m.action==='resume',m.look);
         if(joined.error)return refuse(ws,joined.error);
-        rooms.set(code,room);member=joined.member;
+        member=joined.member;store.activate(room);
         clearTimeout(start);
         send(ws,{type:'welcome',v:1,code,seat:member.seat,token:joined.token,frame:member.frame()});
-        save(room);return;
+        return;
       }
       if(member.link!==ws)return;
       member.command(m,now);
@@ -172,10 +130,7 @@ function step(){
   const now=Date.now();
   for(const [id,room] of rooms){
     const online=room.active();
-    if(!online.length){
-      if(now-room.touched>=60000)rooms.delete(id);
-      continue;
-    }
+    if(!online.length)continue;
     try{
       room.tick(.05,now);
       if(tick%2===0)for(const a of online){
@@ -183,11 +138,11 @@ function step(){
         if(ws.bufferedAmount>192*1024){ws.terminate();continue;}
         if(ws.bufferedAmount<12*1024)send(ws,a.frame());
       }
-      if(tick%180===0)save(room);
+      if(tick%180===0)store.save(room);
     }catch(e){
       console.error('Room stopped',e.name,e.stack?.split('\n')[1]);
       for(const a of online){const link=a.link;a.link=null;refuse(link,'已暂停小队，请重新连接');}
-      rooms.delete(id);
+      store.suspend(id);
     }
   }
 }
@@ -197,10 +152,13 @@ setInterval(()=>{
     if(!ws.alive)ws.terminate();else{ws.alive=false;ws.ping();}
   }
 },16000).unref();
-prune();setInterval(prune,3600000).unref();
+setInterval(()=>{
+  const now=Date.now();
+  for(const [key,v] of rates)if(now-v.start>600000)rates.delete(key);
+},60000).unref();
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{
   clearInterval(timer);
-  for(const room of rooms.values())if(room.active().length)save(room);
+  for(const room of rooms.values())if(room.active().length)store.save(room);
   for(const ws of wss.clients)ws.close(1012,'restart');
   server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1600).unref();
 });

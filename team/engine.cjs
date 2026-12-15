@@ -237,7 +237,7 @@ class Member{
 
 class Room{
   constructor(code,mode='island',data=null){
-    this.code=code;this.touched=Date.now();this.members=[];this.signal=null;
+    this.code=code;this.members=[];this.signal=null;
     const seed=data?.s.seed??randomInt(16,1999999999);
     this.world=new Island(seed);
     if(data){
@@ -250,29 +250,48 @@ class Room{
   }
   enter(link,name,token,onlyResume=false,look=null){
     const id=token&&tokenHash(token);
-    let a=id&&this.members.find(v=>v.hash===id);
+    const known=id&&this.members.find(v=>v.hash===id);
+    const nickname=cleanName(name);
+    let a=known;
+    // Automatic reconnects can only resume their own current token. In
+    // particular an older tab must not seize a seat back after a handoff.
+    if(onlyResume){
+      if(!known)return {error:'归队凭证已失效，请填写原昵称和房间码重新加入'};
+    }else if(nickname){
+      const matches=this.members.filter(v=>v.name===nickname);
+      if(matches.length&&!matches.includes(known)&&nickname!==String(name).normalize('NFKC').trim())
+        return {error:'请完整输入角色显示的昵称，不能用特殊符号或超长名称认领角色'};
+      if(matches.length>1&&!matches.includes(known))
+        return {error:'旧房间里有同名队员，请用原来的浏览器归队'};
+      a=matches.includes(known)?known:matches[0];
+      if(a&&a!==known){
+        token=randomBytes(24).toString('base64url');
+        a.hash=tokenHash(token);
+      }
+    }
     if(!a){
-      if(onlyResume)return {error:'身份已失效，请重新加入'};
-      if(this.members.length>=4)return {error:'四个位置都有人了，请用原来的浏览器归队'};
+      if(this.members.length>=4)return {error:'四个位置都有人了，请用原昵称归队'};
       token=randomBytes(24).toString('base64url');
       const seat=this.members.length;
-      a=new Member(this,seat,cleanName(name)||'守灯人'+(seat+1),tokenHash(token));
+      let label=nickname;
+      for(let n=seat+1;!label;n++){
+        const candidate='守灯人'+n;
+        if(!this.members.some(v=>v.name===candidate))label=candidate;
+      }
+      a=new Member(this,seat,label,tokenHash(token));
       const used=new Set(this.members.map(b=>b.game.s.look));
       a.game.s.look=Number.isInteger(look)&&F.cast[look]?look:F.cast.findIndex((_,i)=>!used.has(i));
       this.members.push(a);
     }
     const prior=a.link;
     a.link=link;a.prev=null;a.menu=false;a.ack=0;a.stop();a.game.halt();a.game.clearJob();a.events=[];
-    if(cleanName(name))a.name=cleanName(name);
     if(prior&&prior!==link)prior.close(4002,'replaced');
-    this.touched=Date.now();
     this.all('note',{msg:a.name+'到达营地 · '+this.active().length+'/4',kind:'open',icon:'friends'});
     return {member:a,token};
   }
   leave(a,link){
     if(a.link!==link)return;
     a.link=null;a.prev=null;a.stop();a.game.halt();a.game.clearJob();a.game.s.sleep=null;
-    this.touched=Date.now();
     this.all('note',{msg:a.name+'暂时离开了',kind:'info',icon:'friends'});
   }
   active(){return this.members.filter(a=>a.link);}
