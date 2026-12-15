@@ -3,8 +3,9 @@
 // No source from the clients is ever evaluated.
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const {randomInt,randomBytes,createHash}=require('node:crypto');
+const sharedDir=fs.existsSync(path.join(__dirname,'public/moth/js'))?path.join(__dirname,'public/moth/js'):path.join(__dirname,'../moth/js');
 for(const name of 'core island path catalog inventory journey actions camp wildlife bell secrets trials frontier starfall'.split(' ')){
-  const filename=path.join(__dirname,'../moth/js',name+'.js');
+  const filename=path.join(sharedDir,name+'.js');
   vm.runInThisContext(fs.readFileSync(filename,'utf8'),{filename});
 }
 const F=vm.runInThisContext('Fog');

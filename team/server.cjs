@@ -9,12 +9,25 @@ const {Room}=require('./engine.cjs');
 const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const validCode=code=>typeof code==='string'&&/^[2-9A-HJ-NP-Z]{6}$/.test(code);
 const root=path.resolve(__dirname,'..');
+const webRoot=process.env.FOG_PUBLIC||(fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):root);
 const expiry=7*24*60*60*1000;
 const saveDir=process.env.FOG_WORLDS||path.join(__dirname,'worlds');
-const port=Number(process.env.FOG_PORT||8786);
-const origins=process.env.FOG_ORIGIN?[process.env.FOG_ORIGIN]:
-  [port,8765].flatMap(n=>['http://127.0.0.1:'+n,'http://localhost:'+n]);
+const port=Number(process.env.PORT||process.env.FOG_PORT||(webRoot!==root?3000:8786));
+const host=process.env.FOG_HOST||(webRoot!==root?'0.0.0.0':'127.0.0.1');
+const useWebp=process.env.FOG_WEBP==='1'||webRoot!==root;
+const localOrigins=[port,8765,8786].flatMap(n=>['http://127.0.0.1:'+n,'http://localhost:'+n]);
 const serveFiles=!process.env.FOG_ORIGIN;
+function originAllowed(req){
+  const origin=req.headers.origin;
+  if(process.env.FOG_ORIGIN)return origin===process.env.FOG_ORIGIN;
+  if(localOrigins.includes(origin))return true;
+  try{
+    const parsed=new URL(origin);
+    const hosts=[req.headers.host,req.headers['x-forwarded-host']].filter(Boolean)
+      .flatMap(value=>String(value).split(',').map(item=>item.trim()));
+    return ['http:','https:'].includes(parsed.protocol)&&hosts.includes(parsed.host);
+  }catch{return false;}
+}
 fs.mkdirSync(saveDir,{recursive:true,mode:0o700});
 const rooms=new Map(),rates=new Map();
 const worldFile=id=>path.join(saveDir,id+'.json');
@@ -67,16 +80,27 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'text/plain'});return res.end('fogbell/1');
   }
   if(!serveFiles)return reject(res,404);
-  if(['/','/qiusheng','/qiusheng/','/moth/'].includes(url)){
+  if(['/','/qiusheng','/qiusheng/','/qiusheng/moth','/moth/'].includes(url)){
     res.writeHead(302,{Location:'/qiusheng/moth/'});return res.end();
   }
-  const match=url.match(/^\/qiusheng\/(audio\.js|moth\/(?:index\.html|style\.css|journal\.css|frontier\.css|js\/[a-z]+\.js|art\/[a-z]+\.png)?)$/);
-  if(!match)return reject(res,404);
-  const file=path.join(root,match[1]==='moth/'?'moth/index.html':match[1]);
-  const types={'.js':'application/javascript','.png':'image/png','.html':'text/html; charset=utf-8','.css':'text/css'};
+  const asset=url.match(/^\/qiusheng\/(audio\.js|moth\/(?:index\.html|style\.css|journal\.css|frontier\.css|js\/[a-z]+\.js)?)$/);
+  const art=url.match(/^\/qiusheng\/moth\/art\/((?:(?:entry|normal)\/)?[a-z]+)\.(png|webp)$/);
+  if(!asset&&!art)return reject(res,404);
+  let file,type;
+  if(art){
+    const name=art[1];
+    if(useWebp){file=path.join(webRoot,'deploy/webp',name+'.webp');type='image/webp';}
+    else{
+      if(art[2]==='webp'||name.includes('/'))return reject(res,404);
+      file=path.join(webRoot,'moth/art',name+'.png');type='image/png';
+    }
+  }else{
+    file=path.join(webRoot,asset[1]==='moth/'?'moth/index.html':asset[1]);
+    type={'.js':'application/javascript','.html':'text/html; charset=utf-8','.css':'text/css'}[path.extname(file)];
+  }
   fs.stat(file,(err,stat)=>{
     if(err||!stat.isFile())return reject(res,404);
-    res.writeHead(200,{'Content-Type':types[path.extname(file)],'Content-Length':stat.size,'Cache-Control':file.endsWith('.png')?'public,max-age=3600':'no-cache'});
+    res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Cache-Control':art?'public,max-age=604800':'no-cache'});
     if(req.method==='HEAD')res.end();
     else fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
   });
@@ -84,8 +108,8 @@ const server=http.createServer((req,res)=>{
 const wss=new WebSocketServer({noServer:true,maxPayload:1200,perMessageDeflate:{serverNoContextTakeover:true,clientNoContextTakeover:true,threshold:640,zlibDeflateOptions:{level:2,memLevel:6}}});
 server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>socket.destroy());
-  const ip=serveFiles?req.socket.remoteAddress:req.headers['x-real-ip']||req.socket.remoteAddress;
-  if(!origins.includes(req.headers.origin)||req.url!=='/qiusheng/team'||wss.clients.size>=112||!accept('conn:'+ip,55,60000)){
+  const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',')[0].trim();
+  if(!originAllowed(req)||req.url!=='/qiusheng/team'||wss.clients.size>=112||!accept('conn:'+ip,55,60000)){
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;
   }
   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,ip));
@@ -180,4 +204,4 @@ for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{
   for(const ws of wss.clients)ws.close(1012,'restart');
   server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1600).unref();
 });
-server.listen(port,'127.0.0.1',()=>console.log('Fogbell listening on 127.0.0.1:'+port));
+server.listen(port,host,()=>console.log('Fogbell listening on '+host+':'+port));
