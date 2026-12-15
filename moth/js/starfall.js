@@ -11,8 +11,8 @@
     frostflower:{input:'frostflower',span:175,yield:{frostflower:4}},
     starfruit:{input:'shard',span:190,yield:{starfruit:4}}
   };
-  const storage=o=>o?.kind==='chest'||o?.kind==='icebox';
-  const volume=o=>o?.kind==='icebox'?75:45;
+  const storage=o=>o?.kind==='chest'||o?.kind==='icebox'||o?.kind==='depot';
+  const volume=o=>o?.kind==='depot'?180:o?.kind==='icebox'?75:45;
   Fog.crops=crops;Fog.storage=storage;Fog.volume=volume;
   Object.assign(Fog.Journey.prototype,{
     cultivate(o,key){

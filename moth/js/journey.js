@@ -9,6 +9,7 @@ Fog.Journey=(()=>{
       this.s.mode??="island";
       this.s.kept??={};
       if(!Number.isInteger(this.s.look)||!Fog.cast[this.s.look])this.s.look=0;
+      Fog.Sea.init(this.s);Fog.Village.init(this.s);
       this.frontierInit();
       this.halt();
       this.s.player.walking=false;
@@ -54,11 +55,11 @@ Fog.Journey=(()=>{
     }
     qty(key){return I.qty(this.s.bag,key);}
     get hard(){return this.s.mode==='winter';}
-    get capacity(){return this.s.equip.pack?52:30;}
+    get capacity(){return (this.s.equip.pack?52:30)+(this.s.pet==='yak'?24:0);}
     get costOfPulse(){return this.s.charm==='damselfly'?8:12;}
     canSwitch(){
       const s=this.s;
-      return !s.down&&!s.siege&&!s.ritual&&!s.sleep&&
+      return !this.mariner()&&!s.down&&!s.siege&&!s.ritual&&!s.sleep&&
         (dist(s.player,Island.landmarks.home)<410||!!this.station('cabin',230));
     }
     changeLook(n){
@@ -103,8 +104,13 @@ Fog.Journey=(()=>{
     }
     use(key){
       const s=this.s,m=Fog.items[key];
-      if(key==='lamp')return this.light();
+      if(key==='lamp')return this.mariner()?undefined:this.light();
       if(!m||!this.qty(key))return this.note('背包里没有'+itemName(key),'warn',key);
+      if(key==='lanternbrew'){
+        if(s.equip.lamp>=100)return this.note('提灯已满','info','lamp');
+        I.move(s.bag,null,key);s.equip.lamp=100;this.note('提灯已加满','fire','lamp');this.emit('save');return;
+      }
+      if(this.mariner()&&!m.effects&&!['oil','resin','glimmer'].includes(key))return this.note('回到营地后再使用','info',key);
       if(key==='recall')return this.returnHome();
       if(m.effects){
         if(!Object.entries(m.effects).some(([k,v])=>v>0&&s[k]<99.5))return this.note('还用不上，先收好','info',key);
@@ -150,18 +156,24 @@ Fog.Journey=(()=>{
       const hours=s.time/hour+8,h=hours%24,d=1+Math.floor((hours-6)/24),season=this.season(d);
       const zone=Island.biome(p.x,p.y);
       const early=(season==='寒冬'?1:season==='长夏'?-.85:0)+(this.hard?.9:0);
-      const night=Math.max(s.ritual?.64:0,1-cut(4.9+early,7.6+early,h),cut(16.6-early,19.7-early,h));
+      const peril=s.peril.key;
+      const night=Math.max(peril==='eclipse'?1:s.ritual?.64:0,1-cut(4.9+early,7.6+early,h),cut(16.6-early,19.7-early,h));
       const low=(h>=5&&h<11)||(h>=17&&h<23);
       const phase=(hours-6)%24;
       const front=random(d*5471+s.seed);
       const start=d===1?(this.hard?7:14):d===2?3:front.range(1.2,7.8);
       const span=d===1?(this.hard?6:2.7):d===2?6.5:front.range(4,11);
       const strength=d===1?(this.hard?.93:.5):season==='深秋'?.84:season==='长夏'?.5:1;
-      const rain=s.ritual?1:strength*cut(start,start+.55,phase)*(1-cut(start+span-.6,start+span,phase));
-      const snow=season==='寒冬'||zone==='ridge'||zone==='summit'||!!s.ritual;
-      const wind=s.ritual?1:clamp(.09+.17*night+rain*.58+Number(zone==='ridge'||zone==='summit'||zone==='prairie')*.31);
+      const rain=s.ritual||peril==='tempest'?1:strength*cut(start,start+.55,phase)*(1-cut(start+span-.6,start+span,phase));
+      const at=this.mariner();
+      const snow=season==='寒冬'||(at?at.area==='ice':zone==='ridge'||zone==='summit')||!!s.ritual;
+      const wind=s.ritual?1:clamp(.09+.17*night+rain*.58+Number(!at&&(zone==='ridge'||zone==='summit'||zone==='prairie'))*.31);
       const temp=Math.round(({深秋:10,寒冬:-7,春汛:13,长夏:22})[season]-night*16-rain*(snow?11:5)-
-        ({ridge:17,pines:4,fen:2,summit:21,ember:-14,bloom:-3,prairie:2}[zone]||0)-(s.ritual?9:0));
+        (at?(at.area==='ice'?20:0):({ridge:17,pines:4,fen:2,summit:21,ember:-14,bloom:-3,prairie:2}[zone]||0))-(s.ritual?9:0));
+      const forecast=phase<start?Math.ceil((start-phase)*hour):0;
+      const event=s.ritual?'白灾':peril?Fog.Village.disasters[peril].name:rain>.18?(snow?'风雪':'阵雨'):night>.65?'夜雾':'晴';
+      if(at)return {hour:h,day:d,phase,season,night,low,temp,zone,rain,snow,wind,forecast,event,fireD:Infinity,
+        place:Fog.Sea.places[at.area]?.name||'雾钟海',bright:s.sea.beacon>s.time,sheltered:false,heat:false};
       let fire=null,fireD=Infinity,protect=null,sheltered=false;
       for(const o of [this.world.fire,...s.structures]){
         const dd=dist(o,p);
@@ -177,12 +189,10 @@ Fog.Journey=(()=>{
       const tree=this.station('startree',260);
       const friendly=this.fellows().some(a=>a.lantern&&dist(p,a)<245||a.starling&&dist(p,a)<170);
       const bright=heat||protect!==null||s.lantern||s.flash>0||friendly||!!lodge||!!forge||!!s.equip.starling||!!tree;
-      const tidal=!low&&Island.tide(p.x,p.y);
+      const tidal=!road&&(!low&&Island.tide(p.x,p.y)||peril==='flood'&&Island.bank(p.x,p.y)<340);
       const mud=zone==='fen'&&this.world.index.each(p.x,p.y,185,136,o=>o.kind==='bog'&&
         ((p.x-o.x)/(o.h*.58))**2+((p.y-o.y)/(o.h*.39))**2<1);
-      const forecast=phase<start?Math.ceil((start-phase)*hour):0;
-      return {hour:h,day:d,phase,season,night,low,tidal,mud,temp,zone,rain,snow,wind,fire,fireD,heat,protect,sheltered,bright,forecast,lodge,forge,road,friendly,tree,
-        event:s.ritual?'白灾':rain>.18?(snow?'风雪':'阵雨'):night>.65?'夜雾':'晴'};
+      return {hour:h,day:d,phase,season,night,low,tidal,mud,temp,zone,rain,snow,wind,fire,fireD,heat,protect,sheltered,bright,forecast,lodge,forge,road,friendly,tree,event};
     }
     reveal(){
       const s=this.s,p=s.player,u=Math.floor(p.x/154),v=Math.floor(p.y/154);
@@ -223,7 +233,7 @@ Fog.Journey=(()=>{
         heat:dt*(heat?5.2:env.lodge||env.forge?2.5:temp>6&&s.wet<18?.25:-cold*defense),
         spirit:dt*((heat?.18:env.protect?.12:night<.1?.04:0)-tired)
       });
-      if(env.tree)this.adjust({hp:.23*dt,spirit:.58*dt});
+      if(env.tree||this.station('archway',266))this.adjust({hp:.23*dt,spirit:.58*dt});
       if(heat&&s.food>75&&s.spirit>68&&s.heat>55)s.hp=Math.min(100,s.hp+dt*.28);
       if(s.down)return;
       if(env.zone==='ember'&&!s.equip.goggles&&rain<.15&&!sheltered)s.food=Math.max(0,s.food-dt*.23);
@@ -249,6 +259,7 @@ Fog.Journey=(()=>{
       if(!this.team)s.time+=dt;
       for(const k of ['hot','pulse','flash','pain'])s[k]=Math.max(0,s[k]-dt);
       if(s.down)return;
+      if(this.mariner()){this.atSeaTick(dt,drive);return;}
       if(s.sleep&&this.team){this.team.rest(dt);this.env=this.weather();return;}
       this.move(dt,drive);
       if(s.job)this.runJob(dt);
@@ -275,6 +286,7 @@ Fog.Journey=(()=>{
           this.note('手记里夹着一张纸条，记下了白鹿出没的地方','info','book');
           this.log('沿着西北方向的土路去铜叶谷，白鹿在那里等我。','stag');
         }
+        this.companionStep();
         this.cool++;
         this.seasonal(env);this.ageFood(1,!!this.team);
         if(this.cool%4===0)this.emit('save');

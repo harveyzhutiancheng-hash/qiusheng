@@ -1,6 +1,6 @@
 'use strict';
 Fog.Scene=(()=>{
-  const {Island,Art,clamp,random,tau}=Fog;
+  const {Island,Art,clamp,random,tau,dist}=Fog;
   const {pin,sprites,canvas}=Art;
   const shadows=new Map();
   const seeds=random(987);
@@ -143,12 +143,13 @@ Fog.Scene=(()=>{
     }
     g.restore();
   }
+  Fog.renderTraveler=renderBody;
   class Scene{
     constructor(c,island){
       this.c=c;this.g=c.getContext('2d',{alpha:false,desynchronized:false});
       this.island=island;this.terrain=new Fog.Terrain(island);
       this.dark=canvas(1,1);
-      this.t=0;this.focus=null;this.zoom=1;this.floats=[];this.tracks=[];this.pulses=[];this.dust=[];this.lastStep=0;
+      this.followers=new Map();this.t=0;this.focus=null;this.zoom=1;this.floats=[];this.tracks=[];this.pulses=[];this.dust=[];this.lastStep=0;
       this.resize();
     }
     resize(){
@@ -180,6 +181,30 @@ Fog.Scene=(()=>{
       this.steps(g,s);
       const nearby=this.island.index.list(p.x,p.y+162,w*.5+315,h*.7+382);
       const items=[],shoals=[];
+      if(s.sea.stage){
+        const {x:u,y:v}=this.island.boat;
+        if(Math.abs(u-p.x)<w/2+370&&Math.abs(v-p.y)<h*.6+372){
+          items.push({kind:'dock',x:u+195,y:v+141,h:213,pivot:.82});
+          if(s.sea.stage>1&&!Object.keys(s.sea.crew).length){
+            items.push({kind:s.sea.stage===3?'sloop':'hull',x:u+316,y:v+202+Math.sin(t*2)*3,h:174,pivot:.9});
+          }
+        }
+      }
+      for(const person of [s,...(opt.people||[])]){
+        if(!person.pet)continue;
+        const lead=person.player,id=person===s?'self':person.seat;
+        const size=person.pet==='yak'?104:person.pet==='fox'?58:70;
+        const dx=lead.facing==='left'?83:-83;
+        let trail=this.followers.get(id);
+        if(!trail||dist(lead,trail)>365){
+          trail={x:lead.x+dx,y:lead.y+9};this.followers.set(id,trail);
+        }
+        const lag=Math.min(1,dt*6),moving=lead.walking||dist(lead,trail)>118;
+        trail.x+=(lead.x+dx-trail.x)*lag;trail.y+=(lead.y+12-trail.y)*lag;
+        const stride=moving?Math.abs(Math.sin(t*12))*5:0;
+        const sprite=moving&&person.pet==='fox'?'fox'+(Math.floor(t*10)%4):person.pet;
+        items.push({kind:person.pet,sprite,x:trail.x,y:trail.y-stride,h:size,pivot:.95,flip:trail.x>lead.x,companion:true});
+      }
       const signs=this.island.objects.slice(0,12);
       for(const a of signs)if((a.kind==='sign'&&a.id===this.island.sign.id||a.kind==='boat')&&Math.abs(a.x-p.x)<w/2+152&&Math.abs(a.y-p.y)<h*.6+227){
         const bird=Island.at('raven',a.x+(a.kind==='sign'?-3:49),a.y-(a.kind==='sign'?109:200));
@@ -261,18 +286,20 @@ Fog.Scene=(()=>{
     crewNames(g,s,opt){
       const placed=this.nameplates=[];
       if(!opt.self)return;
-      const scale=this.scale,narrow=this.w<690||this.h<450;
+      const shore=opt.shore,scale=shore?shore.k*.73:this.scale,narrow=this.w<690||this.h<450;
       const font=narrow?11:12.5,h=narrow?19:22,gap=8;
-      if(!this.reserved||this.reserveKey!==this.w+'|'+this.h+'|'+!!opt.ghost){
-        this.reserveKey=this.w+'|'+this.h+'|'+!!opt.ghost;
-        this.reserved=['shelf','crewDock','sky','switches','vitals','pad','cargo','region','tools'].map(id=>{
+      const reserveKey=[this.w,this.h,!!opt.ghost,!!shore].join('|');
+      if(!this.reserved||this.reserveKey!==reserveKey){
+        this.reserveKey=reserveKey;
+        this.reserved=['shelf','crewDock','sky','switches','vitals','pad','cargo',shore?'storm':'region','tools'].map(id=>{
           const b=document.getElementById(id).getBoundingClientRect();
           return {l:b.x,r:b.right,t:b.y,b:b.bottom};
         }).filter(a=>a.l!==a.r&&a.b!==a.t);
       }
       const reserved=this.reserved;
       const players=[opt.self,...opt.people].map(a=>{
-        const body=a===opt.self?s:a,p=this.project(body.player.x,body.player.y);
+        const body=shore?a:a===opt.self?s:a;
+        const p=shore?{x:(a.player.x-shore.x)*shore.k,y:(a.player.y-shore.y)*shore.k}:this.project(body.player.x,body.player.y);
         const reaching=body.job&&body.job.left/body.job.span>.1&&body.job.left/body.job.span<.87;
         const size=(body.down||body.sleep?92:reaching?112:139)*scale;
         const hw=(body.down||body.sleep?58:reaching?62:42)*scale;
@@ -299,6 +326,7 @@ Fog.Scene=(()=>{
           for(const b of players)score+=overlap(rect,b.box)*12;
           for(const b of placed)score+=overlap(rect,b.rect,6)*15;
           for(const b of reserved)score+=overlap(rect,b,4)*5;
+          if(shore)for(const b of shore.labels)score+=overlap(rect,b,3)*4;
           if(!best||score<best.score)best={score,cx,cy,rect};
         }
         const add=(cx,cy,score)=>candidate(cx,cy,score,this.w,this.h);
@@ -316,6 +344,11 @@ Fog.Scene=(()=>{
         for(const d of [-1,1]){
           for(const f of [1,1.6]){
             add(x+d*w*f,above,67*f);add(x+d*w*f,below,70*f);
+          }
+        }
+        if(best.score>225){
+          for(let row=-4;row<=3;row++)for(let col=-2;col<=2;col++){
+            add(x+col*(w+5)*.65,mid+row*(bh+5),107+Math.abs(row)*17+Math.abs(col)*8);
           }
         }
         const {cx,cy,rect}=best,fill=a.down?'#922b24':Fog.teamColors[a.look];
@@ -383,6 +416,31 @@ Fog.Scene=(()=>{
         }
         g.restore();
       }
+      if(kind==='conservatory'&&o.status?.ready){
+        const grown=o.status.ready<=s.time;
+        if(grown||opt.hover===o.id){
+          const v=y-h*pivot-16+Math.sin(t*3)*3;
+          aura(g,x,v,48,44,grown?'#ffda6e':'#7ddfc5',.75);
+          Art.icon(g,grown?'wheat':'sprouts',x,v,41);
+        }
+      }
+      if(kind==='paddock'){
+        const animals=Object.entries(s.pasture.counts).filter(([,count])=>count);
+        for(const [i,[animal]] of animals.entries()){
+          const u=x+(i-1)*44+Math.cos(t*.81+i)*5,v=y-25+Math.sin(t*1.26+i)*2;
+          pin(g,animal,u,v,animal==='yak'?59:41,i===0,.93);
+          if(animal===s.pasture.brood?.id)pin(g,animal,u+18,v+12,24,true,.94);
+        }
+      }
+      if(kind==='bed'&&s.peril.key==='beetle'&&o.status?.crop!=null&&o.status.crop<140){
+        const safe=s.structures.some(q=>q.kind==='conservatory'&&dist(o,q)<380)||
+          [s,...(opt.people||[])].some(q=>q.pet==='hound'&&dist(o,q.player)<420);
+        if(safe)aura(g,x,y-30,86,46,'#afe575',.42);
+        else for(let i=0;i<4;i++){
+          const u=x+Math.sin(t*1.81+i*7.21)*63,v=y-33+Math.cos(t*3+i*13)*23;
+          pin(g,'beetle',u,v,18,Math.cos(t+i)<0,.6);
+        }
+      }
       if(kind==='bed'&&o.status?.plant&&o.status.plant!=='carrot'&&o.status.crop>=140){
         const plant=o.status.plant,fruit=plant==='starfruit',sprite=fruit?'starcrop':plant==='berry'?'bramble':plant;
         if(fruit)lights.push({x,y:y-32,r:118,hot:true});
@@ -401,6 +459,11 @@ Fog.Scene=(()=>{
       if(o.status?.stock>0||o.status?.feed===0||kind==='flag'&&s.siege?.id===o.id){
         const id=kind==='well'?'water':kind==='hutch'?'cotton':kind==='flag'?'honor':'honey';
         Art.icon(g,id,x,y-h-11+Math.sin(t*3)*4,36);
+      }
+      if(kind==='lighthouse'||kind==='dock'&&s.sea.beacon> s.time){
+        const v=y-h*(kind==='lighthouse'?.76:.6),hot=s.sea.beacon>s.time;
+        aura(g,x,v,hot?113:55,hot?94:54,'#ffd46a',.79);
+        lights.push({x,y:v,r:hot?535:264,hot:true});
       }
       if(kind==='tower'&&o.status?.charge)lights.push({x,y:y-h*.72,r:246,hot:true});
       if(kind==='rack'&&o.status?.dry?.length){
@@ -558,7 +621,7 @@ Fog.Scene=(()=>{
         }
         g.restore();
       }
-      this.precipitation(g,s,env);
+      this.precipitation(g,s,env);this.thunder(g,s,x,y,w,h);
       g.save();g.translate(x+w/2,y+h/2);g.scale(w,h);
       const grad=g.createRadialGradient(0,0,.21,0,0,.7);
       grad.addColorStop(0,'#22150800');grad.addColorStop(.61,'#26150e1a');grad.addColorStop(1,s.pain>.68?'#921406c9':s.heat<18?'#acdbecde':s.spirit<21?'#3a1244fa':'#150f0dad');

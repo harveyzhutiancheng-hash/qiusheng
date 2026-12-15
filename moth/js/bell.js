@@ -48,6 +48,7 @@
       const s=this.s,e=this.world.bell;
       if(s.won)return '雾钟已苏醒';
       if(s.siege)return '先完成守营挑战';
+      if(Fog.Sea.hasCrew(this))return '还有队友在远航，请先回港';
       if(s.ritual)return '白灾已经来临';
       if(dist(s.player,e)>e.reach+1)return '先回到雾钟旁';
       if(this.questsDone<3)return '还缺 '+(3-this.questsDone)+' 件信物';

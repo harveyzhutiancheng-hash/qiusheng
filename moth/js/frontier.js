@@ -215,6 +215,7 @@
       const s=this.s;
       if(o?.kind!=='flag'||dist(o,s.player)>o.reach+1)return '靠近营旗再试';
       if(s.ritual||s.siege)return '已有挑战正在进行';
+      if(Fog.Sea.hasCrew(this))return '等船上的伙伴归航再开始守营';
       if(s.siegeWait>s.time)return '休整 '+Math.ceil(s.siegeWait-s.time)+' 秒后再试';
       if(![this.world.fire,...s.structures].some(f=>f.kind==='fire'&&dist(o,f)<465&&s.nodes[f.id].fuel>=42))return '46 米内需要一处至少有 42 秒燃料的篝火';
       return '';

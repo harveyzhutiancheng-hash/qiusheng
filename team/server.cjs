@@ -5,6 +5,7 @@ const path=require('node:path');
 const {RoomStore,validCode}=require('./room-store.cjs');
 const {WebSocketServer,WebSocket}=require('ws');
 const {Room}=require('./engine.cjs');
+const {Archive,LIMIT}=require('./archive.cjs');
 
 const root=path.resolve(__dirname,'..');
 const webRoot=process.env.FOG_PUBLIC||(fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):root);
@@ -25,7 +26,7 @@ function originAllowed(req){
     return ['http:','https:'].includes(parsed.protocol)&&hosts.includes(parsed.host);
   }catch{return false;}
 }
-const store=new RoomStore(saveDir);
+const store=new RoomStore(saveDir),archive=new Archive(saveDir);
 const rooms=store.rooms,rates=new Map();
 function accept(key,max,ms){
   const t=Date.now();
@@ -83,7 +84,7 @@ function refuse(ws,reason,kind){
 wss.on('connection',(ws,ip)=>{
   ws.alive=true;
   ws.on('pong',()=>ws.alive=true);
-  let member=null,quota=50,last=Date.now();
+  let member=null,quota=50,last=Date.now(),upload=null,exportAt=0;
   const start=setTimeout(()=>{if(!member)ws.close(4000,'idle');},12000);
   ws.on('error',()=>ws.terminate());
   ws.on('close',()=>{
@@ -92,24 +93,42 @@ wss.on('connection',(ws,ip)=>{
   });
   ws.on('message',(raw,binary)=>{
     const now=Date.now();
-    quota=Math.min(55,quota+(now-last)*.038)-1;last=now;
-    if(binary||quota<0){ws.close(4001,'limit');return;}
-    let m;
-    try{m=JSON.parse(raw.toString());}catch{return refuse(ws,'消息无法识别');}
+    if(ws.readyState!==WebSocket.OPEN)return;
+    let m,loaded;
+    if(upload){
+      const remaining=upload.buffer.length-upload.offset;
+      if(!binary||raw.length!==Math.min(1024,remaining))return refuse(ws,'存档传输不完整');
+      raw.copy(upload.buffer,upload.offset);upload.offset+=raw.length;
+      if(upload.offset<upload.buffer.length)return;
+      try{loaded=archive.unpack(upload.buffer.toString('utf8'));}
+      catch{return refuse(ws,'无法校验存档。请使用这台服务器导出的完整文件。');}
+      m=upload.hello;upload=null;
+    }else{
+      quota=Math.min(55,quota+(now-last)*.038)-1;last=now;
+      if(binary||quota<0){ws.close(4001,'limit');return;}
+      try{m=JSON.parse(raw.toString());}catch{return refuse(ws,'消息无法识别');}
+    }
     if(!m||typeof m!=='object'||Array.isArray(m))return;
     if(m.op==='ping'){if(Number.isFinite(m.t))send(ws,{type:'pong',t:m.t});return;}
     try{
       if(!member){
         if(m.op!=='hello'||m.v!==1)return refuse(ws,'版本已更新，请刷新页面');
-        const create=m.action==='create';
+        const importing=m.action==='restore',create=m.action==='create'||importing;
+        if(!['create','join','resume','restore'].includes(m.action))return refuse(ws,'不支持的进房方式');
         if(!create&&!validCode(m.code))return refuse(ws,'请核对 6 位房间码');
-        if(create&&!accept('create:'+ip,12,600000))return refuse(ws,'创建得太频繁，先回已有的小队吧');
+        if(create&&!loaded&&!accept('create:'+ip,12,600000))return refuse(ws,'创建得太频繁，先回已有的小队吧');
         if(rooms.size>=32&&(create||!rooms.has(m.code)))return refuse(ws,'岛上的船都满了，稍后再来');
+        if(importing&&!loaded){
+          if(!Number.isSafeInteger(m.bytes)||m.bytes<100||m.bytes>LIMIT)return refuse(ws,'存档文件大小不正确');
+          upload={hello:m,buffer:Buffer.alloc(m.bytes),offset:0};
+          send(ws,{type:'upload'});return;
+        }
         const code=create?store.freshCode():m.code;
-        const room=create?new Room(code,m.mode==='winter'?'winter':'island'):store.read(code);
+        const room=loaded?new Room(code,loaded.room.s.mode,loaded.room):
+          create?new Room(code,m.mode==='winter'?'winter':'island'):store.read(code);
         if(!room)return refuse(ws,'房间不存在或已解散。全员离线满 15 分钟后，房间和进度会被清除。','roomGone');
         const token=typeof m.token==='string'&&m.token.length===32?m.token:null;
-        const joined=room.enter(ws,m.name,token,m.action==='resume',m.look);
+        const joined=loaded?room.restore(ws,loaded.seat):room.enter(ws,m.name,token,m.action==='resume',m.look);
         if(joined.error)return refuse(ws,joined.error);
         member=joined.member;store.activate(room);
         clearTimeout(start);
@@ -117,6 +136,13 @@ wss.on('connection',(ws,ip)=>{
         return;
       }
       if(member.link!==ws)return;
+      if(m.op==='export'){
+        if(now<exportAt||!accept('export:'+ip,32,60000))return send(ws,{type:'archive',error:'稍等几秒再保存'});
+        exportAt=now+5000;
+        try{send(ws,{type:'archive',body:archive.pack(member)});}
+        catch{send(ws,{type:'archive',error:'导出失败，请检查服务器存档目录或存档大小'});}
+        return;
+      }
       member.command(m,now);
     }catch(e){
       console.error('Room request error',e.name,e.stack?.split('\n')[1]);
@@ -133,10 +159,13 @@ function step(){
     if(!online.length)continue;
     try{
       room.tick(.05,now);
-      if(tick%2===0)for(const a of online){
-        const ws=a.link;
-        if(ws.bufferedAmount>192*1024){ws.terminate();continue;}
-        if(ws.bufferedAmount<12*1024)send(ws,a.frame());
+      if(tick%2===0){
+        let batch;
+        for(const a of online){
+          const ws=a.link;
+          if(ws.bufferedAmount>192*1024){ws.terminate();continue;}
+          if(ws.bufferedAmount<12*1024)send(ws,a.frame(batch??=room.broadcastView()));
+        }
       }
       if(tick%180===0)store.save(room);
     }catch(e){

@@ -52,7 +52,8 @@
     get link(){return location.origin+location.pathname+'#team='+this.code;}
     others(){return this.people.filter(a=>a.online&&a.seat!==this.seat);}
     nearestDown(){
-      return this.others().find(a=>a.down&&dist(a.player,this.app.game.s.player)<172);
+      if(this.app.game.mariner())return;
+      return this.others().find(a=>!a.area&&a.down&&dist(a.player,this.app.game.s.player)<172);
     }
     interrupt(){
       clearTimeout(this.retry);clearTimeout(this.connectTimeout);
@@ -77,13 +78,42 @@
       try{await navigator.clipboard.writeText(this.link);this.app.hud.toast('邀请链接已复制，发给朋友就能加入','pickup','friends');}
       catch{const input=$('inviteUrl');if(input){input.hidden=false;input.focus();input.select();}}
     }
-    connect(action,code=''){
+    exportRoom(){
+      if(!this.connected)return;
+      this.send('export');
+    }
+    async loadRoom(){
+      if(this.busy||this.active)return;
+      const input=document.createElement('input');
+      input.type='file';input.accept='.fogbell,application/octet-stream';
+      input.onchange=async()=>{
+        const f=input.files[0];
+        if(!f||this.busy||this.active)return;
+        try{
+          if(f.size>192*1024||f.size<100)throw Error();
+          const body=new Uint8Array(await f.arrayBuffer());
+          if(this.busy||this.active||this.app.panel!=='team')return;
+          if(new TextDecoder().decode(body.slice(0,9))!=='FOGBELL1.')throw Error();
+          this.connect('restore','',body);
+        }catch{this.error='请选择从小队里导出的 .fogbell 存档';this.redraw();}
+      };
+      input.click();
+    }
+    download(m){
+      if(m.error||!m.body)return this.app.hud.toast(m.error||'导出失败','warn','book');
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([m.body],{type:'application/octet-stream'}));
+      a.download='雾钟岛-第'+this.app.game.env.day+'天-'+Date.now()+'.fogbell';
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      this.app.hud.toast('存档已生成，请保存下载的 .fogbell 文件','repair','book');
+    }
+    connect(action,code='',upload=null){
       if(this.busy||this.connected)return;
       const app=this.app;
       if(location.protocol==='file:'){
         this.error='离线文件仅支持单人模式，请从游戏网址开启小队。';this.redraw();return;
       }
-      if(action!=='create'&&!/^[2-9A-HJ-NP-Z]{6}$/.test(code)){
+      if(action!=='create'&&action!=='restore'&&!/^[2-9A-HJ-NP-Z]{6}$/.test(code)){
         this.error='请输入朋友给你的 6 位房间码';this.redraw();return;
       }
       this.busy=true;this.error='';this.redraw();
@@ -93,11 +123,16 @@
       this.connectTimeout=setTimeout(()=>{if(ws===this.ws&&!this.connected)ws.close();},14500);
       ws.onopen=()=>{
         if(ws===this.ws)ws.send(JSON.stringify({op:'hello',v:1,action,code,mode:app.game.s.mode,
-          name:this.nickname,look:this.preferred,token:this.memory[code]||get(code)}));
+          name:this.nickname,look:this.preferred,bytes:upload?.length,token:this.memory[code]||get(code)}));
       };
       ws.onmessage=({data})=>{
         if(ws!==this.ws)return;
         const m=JSON.parse(data);
+        if(m.type==='archive'){this.download(m);return;}
+        if(m.type==='upload'&&upload){
+          for(let i=0;i<upload.length;i+=1024)ws.send(upload.subarray(i,i+1024));
+          upload=null;return;
+        }
         if(m.type==='error'){
           if(m.kind==='roomGone'&&code){
             this.forgetRoom(code);
@@ -141,13 +176,15 @@
       const state=m.frame.state;
       this.auth=state;
       const g=app.game=new Journey(state.seed,JSON.parse(JSON.stringify(state)),(k,v)=>app.handle(k,v),state.mode);
-      g.neighbors=()=>this.others().map(a=>({...a.player,lantern:a.lantern,starling:a.starling}));
+      g.localSeat=this.seat;
+      g.onlineSailors=()=>this.people.some(a=>a.online&&a.area);
+      g.neighbors=()=>this.others().filter(a=>!a.area).map(a=>({...a.player,lantern:a.lantern,starling:a.starling}));
       app.scene=new Scene($('world'),g.world);app.scene.zoom=app.prefs.zoom;
       app.hover=null;app.resize();
       this.frame(m.frame,true);app.render(0);
       if(!g.active)app.open('win');
       else if(g.s.down)app.open('down');
-      else if(action==='create')app.open('team');
+      else if(action==='create'||action==='restore')app.open('team');
       else if(back)app.hud.toast('已重新连接，旅途继续','repair','friends');
       else app.hud.toast('已加入小队 · '+this.code,'open','friends');
       this.menu();
@@ -210,8 +247,9 @@
         if(app.panel==='map'){
           if(!this.mapAt||this.lastFrame-this.mapAt>510){this.mapAt=this.lastFrame;app.pages.chart.repaint();}
         }else if(app.panel!=='help'){
-          const stamp=JSON.stringify([s.look,s.bag.counts,{...s.equip,lamp:Math.ceil(s.equip.lamp)},s.posts,s.quests,s.structures.length,
-            app.panel==='team'?m.people.map(a=>[a.online,a.name,a.look,a.down,Math.ceil(a.hp/10),zoneName(a)]):0,
+          const helmPanel=['harbor','village','talents','pasture','weather','team','health','landfall'].includes(app.panel);
+          const stamp=JSON.stringify([helmPanel?[s.sea.stage,s.sea.paid,s.sea.ship.helm,s.sea.seals,s.sea.done,s.sea.round,s.sea.cargo,Object.keys(s.sea.crew),s.sea.beacon,s.skills,s.pet,s.pasture,s.skillAt,s.peril.key,Math.floor(s.time)]:0,s.look,s.bag.counts,{...s.equip,lamp:Math.ceil(s.equip.lamp)},s.posts,s.quests,s.structures.length,
+            app.panel==='team'?m.people.map(a=>[a.online,a.name,a.look,a.down,Math.ceil(a.hp/10),a.area||zoneName(a)]):0,
             s.nodes[app.pages.focus]?.store?.counts,s.nodes[app.pages.focus]?.plant,s.starfall?.stones.length,s.refuge,s.siege?.wave,!!s.ritual,s.won,
             ['pause','down','tent','weather','health','camp','flag','team','post','garden'].includes(app.panel)?Math.floor(s.time):0]);
           if(this.stamp!==stamp){this.stamp=stamp;app.pages.render();}
@@ -240,9 +278,9 @@
       }
       const base=this.target;
       if(!base)return;
-      const live=moving&&!app.panel&&!s.sleep&&!s.down;
+      const live=!g.mariner()&&moving&&!app.panel&&!s.sleep&&!s.down;
       if(live){
-        const len=Math.max(1,Math.hypot(drive.x,drive.y)),speed=174*(s.look===3?1.1:1)*(drive.sprint?1.4:1)*
+        const len=Math.max(1,Math.hypot(drive.x,drive.y)),speed=174*(s.tailwind>s.time?1.25:1)*(s.look===3?1.1:1)*(drive.sprint?1.4:1)*
           (s.posts.prairie.lit?1.12:1)*(s.equip.boots?1.18:1)*(g.env.road?1.35:1)*(g.env.mud?.43:1)*(s.heat<15?.77:1)*(s.food<10?.8:1);
         const lead=Math.min(.43,(this.latency+now-this.lastFrame)/1000);
         const dx=drive.x*speed/len,dy=drive.y*speed/len*Fog.depth;
@@ -265,6 +303,8 @@
     }
     handle(action,key){
       const a=this.app,p=a.pages,g=a.game,s=g.s;
+      if(action==='archive'){this.exportRoom();return true;}
+      if(action==='restoreRoom'){this.loadRoom();return true;}
       if(action==='team'){
         if(a.panel==='team'){if(!this.active)this.interrupt();if(g.active)a.close();else a.open(s.dead?'loss':'win');}
         else a.open('team');
@@ -342,7 +382,7 @@
       if(action==='interact'){this.send(s.sleep?'wake':'action',{id:a.hud.near?.id});return true;}
       if(action==='eat')key=Object.keys(s.bag.counts).filter(k=>items[k].effects?.food>0)
           .sort((u,v)=>(s.bag.batches[u]?.[0]?.life??Infinity)-(s.bag.batches[v]?.[0]?.life??Infinity))[0];
-      if(action==='eat'||action==='quick'&&(items[key]?.effects||['wood','oil','glimmer','resin','fish','recall'].includes(key))){
+      if(action==='eat'||action==='quick'&&(items[key]?.effects||['wood','oil','glimmer','resin','fish','recall','lanternbrew'].includes(key))){
         if(key)this.send('use',{key});else g.note('没有可以直接吃的食物','warn','bread');return true;
       }
       return false;

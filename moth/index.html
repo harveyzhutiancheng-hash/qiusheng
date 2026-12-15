@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#281d16">
 <meta name="color-scheme" content="dark">
-<title>雾钟岛 · 雪境余火</title>
+<title>雾钟岛 · 深海来客</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="journal.css">
@@ -32,9 +32,10 @@
       <button class="medallion" data-act="journal" aria-label="手记" data-tip="守灯人手记  J"><canvas data-art="medal"></canvas><canvas data-art="book"></canvas><span>手记</span><kbd>J</kbd><i id="unread" hidden></i></button>
       <button class="medallion" data-act="map" aria-label="地图" data-tip="岛屿地图  M"><canvas data-art="medal"></canvas><canvas data-art="map"></canvas><span>地图</span><kbd>M</kbd></button>
     </nav>
-    <nav id="crewDock" aria-label="家园和小队">
+    <nav id="crewDock" aria-label="家园、航海和小队">
       <button class="medallion" data-act="team" id="crew" aria-label="好友组队" data-tip="和朋友组队  T"><canvas data-art="medal"></canvas><canvas data-art="friends"></canvas><span id="crewLabel">组队</span><kbd>T</kbd></button>
       <button class="medallion" data-act="craft" data-id="floor" aria-label="家园建造" data-tip="家园建造  G"><canvas data-art="medal"></canvas><canvas data-art="cabin"></canvas><span>建造</span><kbd>G</kbd></button>
+      <button class="medallion" data-act="harbor" id="embark" aria-label="航海" data-tip="修船与航海  N"><canvas data-art="medal"></canvas><canvas data-art="sloop"></canvas><span>航海</span><kbd>N</kbd></button>
     </nav>
     <button id="waypoint" data-act="map" hidden><i></i><span></span></button>
     <div id="toastStack" aria-live="polite"></div>
@@ -63,7 +64,7 @@
   <div id="tooltip" role="tooltip" hidden></div>
   <div id="notices" aria-live="polite"></div>
   <div id="loading">
-    <div class="intro"><small>雪 境 余 火</small><h1>雾钟岛</h1>
+    <div class="intro"><small>深 海 来 客</small><h1>雾钟岛</h1>
       <canvas id="travelers" width="700" height="276" aria-hidden="true"></canvas>
       <div><i></i></div><p>守灯人正在渡海</p>
     </div>

@@ -56,6 +56,15 @@
   item('starfruit','灯星果',.46,'将星晶种进菜畦后结出的果子，能烤制星果派，也能引来星萤。',3,{food:16,spirit:17,heat:9});
   item('recall','归航坠',.17,'使用后回到最初的营地或自己的小屋。守营和白灾期间无法使用。');
   item('starpie','星果派',.6,'星果和野山莓烤出的酥皮派。',5,{hp:35,heat:47,food:61,spirit:55});
+  item('pearl','潮珠',.24,'沿着珊瑚滩寻珠，沉船中也藏着不少。可用于打造导航灯塔和料理。');
+  item('sap','古树髓',.24,'来自苔冠岛，用来造暖棚、配复苏膏。');
+  item('iceheart','冰川之心',.48,'白峰巨人的赠礼。制作星露或海港牌楼。');
+  item('abyss','渊海螺',.35,'海沟深处的信物，用来建造村口的日轮牌楼。');
+  item('lanternbrew','长明灯油',.32,'守灯人专属调制，恢复满灯火。');
+  item('salve','复苏膏',.24,'采药人专属的浓缩草药。',0,{hp:85,spirit:40});
+  item('starvial','凝星露',.28,'观星师珍藏的极光。',0,{spirit:95,heat:60,hp:30});
+  item('windcake','风羽饼',.28,'飞行员改良过的旅行口粮。',8,{food:75,heat:20,spirit:20});
+  item('chowder','滨海杂烩',.6,'海边村落的招牌浓汤。',4,{food:83,heat:58,hp:25,spirit:12});
   const charms={
     emberwing:{name:'枫火胸针',place:'黑杉林',info:'体温流失减少 32%。每次吃下食物，额外恢复 8 点体温。',cost:{honey:2,resin:2}},
     damselfly:{name:'月蜓坠饰',place:'雾苇泽',info:'提灯的持续耗油减少 45%，每次闪光只需 8 点灯火。',cost:{glimmer:2,crystal:1}},
@@ -82,7 +91,7 @@
   ];
   const costume=(look,sprite)=>cast[look]?.key+sprite;
   Object.assign(Fog,{cast,costume});
-  const stations={smelter:'熔炉',loom:'织机',bench:'工作台',fire:'燃烧的篝火',pot:'炖锅'};
+  const stations={kitchen:'海港厨房',smelter:'熔炉',loom:'织机',bench:'工作台',fire:'燃烧的篝火',pot:'炖锅'};
   const recipes=[];
   function add(id,title,group,cost,need='',desc='',count=1){
     recipes.push({id,title,group,cost,need,desc:desc||gear[id]?.[2]||items[id]?.info,count});
@@ -135,6 +144,17 @@
   add('starling','星萤伙伴','穿戴',{starfruit:2,shard:1,glimmer:2},'bench');
   add('icebox','星霜冰柜','家园',{shard:2,ingot:1,plank:2},'bench','储存 75 负重的食物和材料，食物在这里能保存十倍时间。');
   add('startree','星灯树','家园',{shard:3,amber:1,plank:2},'bench','照亮 26 米内的营地，树下持续恢复生命与心神。星灯能在夜里驱散普通影兽。');
+  add('kitchen','海港厨房','家园',{wood:4,stone:3,rope:1},'','烹制两碗滨海杂烩，也能代替炖锅使用。');
+  add('depot','大仓库','家园',{plank:3,stone:3,rope:1},'bench','可储存 180 负重的食物与建材。');
+  add('conservatory','四季暖棚','家园',{wood:4,sap:1,crystal:1},'','用水和菜种培育三种作物。附近菜畦免受虫灾。');
+  add('paddock','牧场','家园',{wood:3,fiber:2},'','照料红狐、猎犬、牦牛。两只同类可以繁育。');
+  add('lighthouse','导航灯塔','家园',{stone:5,wood:3,pearl:1},'','随地登船的港口，点亮信号灯能修复船身、减轻触腕伤害并防雷。');
+  add('archway','日轮牌楼','家园',{abyss:1,iceheart:1,plank:3},'','渊海征服者的纪念建筑。附近伙伴持续恢复生命与心神。');
+  add('chowder','滨海杂烩','烹饪',{fish:1,salt:1,water:1},'kitchen','港口的大锅能一次炖好两碗。',2);
+  add('lanternbrew','长明灯油','随身',{resin:1,flower:1});
+  add('salve','复苏膏','随身',{flower:1,sap:1});
+  add('starvial','凝星露','随身',{iceheart:1,water:1});
+  add('windcake','风羽饼','随身',{wheat:1,berry:1});
   const harvest={
     wheat:['割麦穗',{wheat:3,fiber:1},.75,1.2],
     frostflower:['采霜花',{frostflower:2},1.16,1.5],

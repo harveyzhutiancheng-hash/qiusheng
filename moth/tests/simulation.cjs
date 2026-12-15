@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-for (const name of 'core island path catalog inventory journey actions camp wildlife bell secrets trials frontier starfall'.split(' ')) {
+for (const name of 'core island path catalog inventory journey actions camp wildlife bell secrets trials frontier starfall maritime village'.split(' ')) {
   const file = path.join(__dirname, '..', 'js', name + '.js');
   vm.runInThisContext(fs.readFileSync(file, 'utf8'), { filename: file });
 }

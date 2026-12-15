@@ -2,14 +2,14 @@
   "name": "fogbell-island-kimi",
   "private": true,
   "version": "1.0.0",
-  "description": "雾钟岛 · 雪境余火 — Kimi website deployment",
+  "description": "雾钟岛 · 深海来客 — Kimi website deployment",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "build": "node scripts/build.cjs",
     "start": "node team/server.cjs",
-    "test": "node moth/tests/simulation.cjs && node moth/tests/expansion.cjs && node team/test.cjs"
+    "test": "node moth/tests/simulation.cjs && node moth/tests/expansion.cjs && node moth/tests/voyage.cjs && node team/test.cjs && node team/archive.test.cjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

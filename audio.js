@@ -56,6 +56,7 @@
     const breeze = ambience(230, 0.72);
     const whistle = ambience(700, 3.8);
     const embers = ambience(170, 0.95);
+    const shore = ambience(630, 0.52);
     const keys = ctx.createPeriodicWave(new Float32Array(6),
       new Float32Array([0, 1, 0.28, 0.095, 0.046, 0.022]));
 
@@ -103,13 +104,15 @@
       [50, 57, 66, 69, 76, 74, 69, 66],
       [55, 62, 69, 71, 74, 69, 66, 62],
       [47, 54, 62, 66, 69, 64, 62, 59],
-      [52, 59, 64, 66, 71, 69, 66, 64]
+      [52, 59, 64, 66, 71, 69, 66, 64],
+      [43, 50, 57, 62, 66, 69, 74, 69],
+      [45, 52, 59, 64, 69, 71, 76, 71]
     ];
     const beats = [0, 0.5, 1, 2, 3.5, 4, 6, 7];
     let nextPhrase = 1, phrase = 0, nextStep = 0, nextPop = 0, nextWind = 0;
     let stopped = true;
 
-    function update({ night, wind, fire, walking, paused }) {
+    function update({ night, wind, fire, walking, paused, surf = 0 }) {
       const now = ctx.currentTime;
       if (stopped !== !!paused) {
         stopped = !!paused;
@@ -129,6 +132,9 @@
         whistle.pitch.setTargetAtTime(580 + 190 * swell, now, 0.45);
         whistle.volume.setTargetAtTime(0.008 + gust * gust * 0.105, now, 0.35);
         embers.volume.setTargetAtTime(0.16 * fire, now, 0.16);
+        const wave = (0.5 + 0.5 * Math.sin(now * 1.42 + 0.43 * Math.sin(now * 0.57))) ** 2;
+        shore.pitch.setTargetAtTime(310 + 660 * wave, now, 0.2);
+        shore.volume.setTargetAtTime(clamp(surf) * (0.045 + 0.22 * wave), now, 0.18);
         nextWind = now + 0.09;
       }
       if (fire > 0.04 && now >= nextPop) {
@@ -142,7 +148,7 @@
         nextStep = now + 0.32;
       }
       if (now >= nextPhrase) {
-        const notes = phrases[(night > 0.5 ? 2 : 0) + (phrase++ % 2)];
+        const notes = phrases[(surf ? 4 : night > 0.5 ? 2 : 0) + (phrase++ % 2)];
         const beat = 0.7 + night * 0.18;
         notes.forEach((note, i) => {
           const level = (i < 2 ? 0.048 : 0.036) * random(0.83, 1);
@@ -153,6 +159,7 @@
     }
 
     const cues = {
+      counter: [[69, 76, 81], 0.075, 0.85],
       pulse: [[62, 74, 81, 86], 0.042, 1.65],
       bell: [[38, 45, 50, 57, 62], 0.065, 4.8],
       dawn: [[57, 64, 71, 78], 0.26, 1.9],
@@ -182,6 +189,10 @@
       } else if (name === 'splash') {
         rustle(master, now, 1040, 0.21, 0.51, 0.04);
         for (let i = 0; i < 5; i++) tone(master, now + i * 0.071, random(320, 620), 0.029, 0.12, 1200);
+      } else if (name === 'thunder') {
+        rustle(world, now, 1440, 0.16, 0.28, 0.015);
+        rustle(world, now + 0.08, 118, 0.45, 2.95, 0.21);
+        tone(world, now + 0.12, 69, 0.045, 1.84, 36, 0.17);
       } else if (name === 'howl') {
         tone(world, now, 132, 0.036, 2.8, 69, 0.48);
         tone(world, now, 139, 0.03, 2.2, 79, 0.51);

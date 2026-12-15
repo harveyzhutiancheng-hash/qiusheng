@@ -23,6 +23,11 @@ Fog.Hud=(()=>{
   }
   function flags(g){
     const s=g.s,e=g.env,out=[];
+    if(s.peril.key||s.peril.warned){
+      const k=s.peril.key||Fog.Village.forecast(s);
+      out.push([k,(s.peril.key?'':'将至 · ')+Fog.Village.disasters[k].name]);
+    }
+    if(s.pet)out.push([s.pet,'']);
     if(s.honors)out.push(['honor',s.honors]);
     if(e.lodge)out.push(['cabin','']);
     if(e.friendly)out.push(['friends','']);
@@ -40,7 +45,7 @@ Fog.Hud=(()=>{
       this.reset();
     }
     reset(){
-      this.cache={};this.keys=[];
+      this.cache={};this.keys=[];this.wasSailing=null;
       for(const k of ['toastStack','notices'])$(k).replaceChildren();
       this.tipOff();
     }
@@ -121,7 +126,7 @@ Fog.Hud=(()=>{
       if(o||rescue)value($('interact').querySelector('span'),rescue?'救援 '+rescue.name:game.label(o));
       const key=rescue?'kit':fishing?'net':o?.kind==='shoal'?'fish':o?.kind==='fire'&&s.nodes[o.id]?.fuel?'flame':o?.sprite||o?.kind||'crest';
       const msg=fishing?'收网':o?game.label(o):'互动';
-      const short={meteor:'拾星',icebox:'冰柜',startree:'星灯',bed:'菜畦',mill:'磨坊',glasshouse:'花房',observatory:'观星',kiln:'地窑',flag:s.siege?'稳固':'守营',fence:'维修',tower:'充能',boar:'驱赶',hutch:'照料',hive:'取蜜',parcel:'拾取',shade:'驱散',fox:o?.fed>s.time?'红狐':'喂食',boat:'交易',hare:'喂食',bell:s.ritual?.ready?'敲钟':'雾钟',arch:'研磨',stag:'供果'};
+      const short={paddock:'牧场',lighthouse:'航海',archway:'村落',kitchen:'烹饪',depot:'仓库',conservatory:'暖棚',meteor:'拾星',icebox:'冰柜',startree:'星灯',bed:'菜畦',mill:'磨坊',glasshouse:'花房',observatory:'观星',kiln:'地窑',flag:s.siege?'稳固':'守营',fence:'维修',tower:'充能',boar:'驱赶',hutch:'照料',hive:'取蜜',parcel:'拾取',shade:'驱散',fox:o?.fed>s.time?'红狐':'喂食',boat:'交易',hare:'喂食',bell:s.ritual?.ready?'敲钟':'雾钟',arch:'研磨',stag:'供果'};
       value($('touchAction').querySelector('span'),rescue?'救援':(o&&short[o.kind])||msg);
       draw($('touchIcon'),key);
       $('nap').hidden=!s.sleep;
@@ -150,10 +155,23 @@ Fog.Hud=(()=>{
     }
     update(force=false){
       const g=this.app.game,t=this.app.scene.t;
-      if(force||t-this.lastTick>.09||t<this.lastTick){
+      const sailing=!!g.mariner(),change=sailing!==this.wasSailing;
+      if(change)this.app.scene.reserveKey=null;
+      if(force||change||t-this.lastTick>.09||t<this.lastTick){
         this.lastTick=t;this.status(g);this.bar(g);
       }
-      this.prompts(g);this.waypoint(g);
+      if(sailing){
+        this.near=null;
+        if(change){
+          for(const id of ['buildBar','progress','journey','fishBar','nap'])$(id).hidden=true;
+          $('tools').hidden=false;$('cargo').hidden=false;
+        }
+        Fog.Helm.status(this.app);
+      }else{
+        if(change)Fog.Helm.status(this.app);
+        this.prompts(g);this.waypoint(g);
+      }
+      this.wasSailing=sailing;
     }
     toast(msg,kind,icon){
       const target=$(this.app.panel?'notices':'toastStack');
@@ -184,7 +202,7 @@ Fog.Hud=(()=>{
       if(k&&act==='quick'){
         const effect=Fog.effectText(k);
         this.tip(x,y,itemName(k)+' ×'+this.app.game.qty(k),effect||items[k].info);
-      }else this.tip(x,y,act==='pulse'?'闪光驱散影兽，消耗 '+this.app.game.costOfPulse+' 点灯火  F':el.dataset.tip||hints[act]);
+      }else this.tip(x,y,act==='pulse'&&!this.wasSailing?'闪光驱散影兽，消耗 '+this.app.game.costOfPulse+' 点灯火  F':el.dataset.tip||hints[act]);
     }
   }
   return Object.assign(Hud,{slot,freshness,meterMass});

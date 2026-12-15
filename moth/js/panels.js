@@ -3,7 +3,7 @@ Fog.Panels=(()=>{
   const {Ink,Art,Island,Inventory:I,items,gear,labels,itemName,siteNames,recipes,quest,trades,costText,effectText,dist,day,hour,clamp}=Fog;
   const {$,art,trim,clock,escape,timeLeft}=Ink;
   const {slot,meterMass}=Fog.Hud;
-  const titles={garden:'照料菜畦',team:'守灯人小队',leave:'离开小队',down:'等待救援',cabin:'林间小屋',flag:'守营挑战',post:'天际驿站',craft:'制作',bag:'行囊',map:'雾钟岛',journal:'守灯人手记',camp:'我的营地',health:'身体状况',
+  const titles={harbor:'日轮号',talents:'旅人专长',village:'港湾村落',pasture:'伙伴牧场',landfall:'归航手记',evacuate:'离开航程',garden:'照料菜畦',team:'守灯人小队',leave:'离开小队',down:'等待救援',cabin:'林间小屋',flag:'守营挑战',post:'天际驿站',craft:'制作',bag:'行囊',map:'雾钟岛',journal:'守灯人手记',camp:'我的营地',health:'身体状况',
     weather:'天色与潮汐',crate:'遗珍箱',hive:'野蜂巢',chest:'储物箱',tent:'歇脚',bell:'雾钟',pause:'旅途暂停',help:'荒野生存',
     resume:'欢迎回来',win:'长夜将尽',loss:'灯火已熄',restart:'新的旅程',challenge:'切换旅程'};
   const icons={hp:'heart',food:'bread',heat:'thermometer',spirit:'eye',wet:'rain'};
@@ -38,6 +38,7 @@ Fog.Panels=(()=>{
   }
   function describePlace(o,s){
     const n=s.nodes[o.id];
+    if(o.kind==='conservatory')return n.ready?(n.ready<=s.time?'已成熟':Math.ceil(n.ready-s.time)+' 秒'):'等待播种';
     if(n.stock!=null)return '已储备 '+n.stock+' 份';
     if(n.charge!=null)return '剩余 '+n.charge+' 次';
     if(n.strength!=null)return n.broken?'待修复':n.open?'敞开':'耐久 '+Math.ceil(n.strength);
@@ -104,13 +105,14 @@ Fog.Panels=(()=>{
       const el=this.el,scroll=el.querySelector('.body')?.scrollTop||0;
       const sub=el.querySelector('.picker')?.scrollTop||0;
       const name=this.app.net.active&&k==='pause'?'小队旅途':trades[k]?.name||titles[k];
-      const body=trades[k]?this.offer():this[k]();
+      const body=Fog.Helm.pages[k]?Fog.Helm.pages[k](this):trades[k]?this.offer():this[k]();
       const close=['loss','win','down'].includes(k)?'':'<button class="exit" aria-label="关闭" data-act="close">'+art('medal')+'<span>×</span></button>';
       el.className=k+(trades[k]?' exchange':'');
       el.innerHTML='<canvas id="page" aria-hidden="true"></canvas><header>'+art('plaque')+'<h2 id="panelTitle">'+name+'</h2></header>'+close+
         '<div class="body">'+body+'</div>';
       trim(el);$('shade').hidden=false;
       sketchPaper($('page'));
+      if(k==='harbor')Fog.Helm.drawChart(this);
       if(k==='map')this.chart=new Fog.Chart(this.app,$('chart'));
       if(!first){
         el.querySelector('.body').scrollTop=scroll;
@@ -156,17 +158,17 @@ Fog.Panels=(()=>{
       if(key&&isEquip){
         const [name,max,desc]=gear[key];
         detail=mainArt(key)+'<h3>'+name+'</h3><p>'+desc+'</p>'+note(max?(key==='lamp'?'灯火 ':'可用次数 ')+Math.ceil(s.equip[key])+' / '+max:'已穿戴，持续生效')+
-          (key==='lamp'?row(primary(s.lantern?'熄灯':'点亮','use',key)):note('与目标互动时会自动使用'));
+          (key==='lamp'&&!g.mariner()?row(primary(s.lantern?'熄灯':'点亮','use',key)):note('与目标互动时会自动使用'));
       }else if(key){
         this.detail=key;
         const it=items[key],q=g.qty(key),text=effectText(key);
-        const verb=({recall:'立刻回营',water:'喝水',kit:'急救',tonic:'服用',wood:'添柴',glimmer:'加灯油',resin:'加灯油',oil:'加灯油',flower:'闻花',fish:'烤鱼',dressing:'包扎',tea:'喝茶'})[key]||(it.effects?'吃一份':'');
+        const verb=g.mariner()&&!it.effects&&!['lanternbrew','glimmer','resin','oil'].includes(key)?'':({lanternbrew:'加满提灯',recall:'立刻回营',water:'喝水',kit:'急救',tonic:'服用',wood:'添柴',glimmer:'加灯油',resin:'加灯油',oil:'加灯油',flower:'闻花',fish:'烤鱼',dressing:'包扎',tea:'喝茶'})[key]||(it.effects?'吃一份':'');
         const life=s.bag.batches[key]?.[0].life/(g.env.season==='长夏'?1.55:g.env.season==='寒冬'?.7:1);
         detail=mainArt(key)+'<h3>'+it.name+' ×'+q+'</h3><p>'+it.info+'</p>'+
           (life?note('按当前天气，约 '+timeLeft(life)+' 后变质'):'')+
           (text?'<p class="effect">'+text+'</p>':'')+
-          row(verb?primary(verb,'use',key):'',it.weight?button('放下 1 份','drop',key):button('查看线索','journal'))+
-          (it.weight&&this.app.net.active?row(...this.app.net.others().filter(a=>!a.down&&dist(s.player,a.player)<220).map(a=>button('递给'+escape(a.name),'give',a.seat,'small'))):'')+
+          row(verb?primary(verb,'use',key):'',g.mariner()?'':it.weight?button('放下 1 份','drop',key):button('查看线索','journal'))+
+          (it.weight&&this.app.net.active?row(...this.app.net.others().filter(a=>!a.down&&a.area===(g.mariner()?.area||'')&&dist(g.mariner()||s.player,s.sea.crew[a.seat]||a.player)<=220).map(a=>button('递给'+escape(a.name),'give',a.seat,'small'))):'')+
           (it.weight?row(button(s.shortcuts?.includes(key)?'取消置顶':'置顶到快捷栏','favorite',key,'text')):'');
       }
       return tabbar+
@@ -186,7 +188,7 @@ Fog.Panels=(()=>{
         mainArt(o.kind)+'<h3>'+itemName(o.kind)+'</h3><p>'+desc+'</p>'+note(describePlace(o,s))+
         row(far||o.kind==='floor'?primary('标记地点','markSite',o.id):primary(g.label(o),'visit',o.id))+
         (o.built&&!far?row(button(this.confirm?'确认拆除':'拆除','remove',o.id,this.confirm?'danger':'')):'')+
-        (this.confirm?note('拆除后只返还部分材料。'):'')+'</article></div>'+row(button('营地制作','craft','bench'),button('岛屿地图','map'));
+        (this.confirm?note('拆除后只返还部分材料。'):'')+'</article></div>'+row(button('营地制作','craft','bench'),primary('港湾村落','village'),button('岛屿地图','map'));
     }
     garden(){
       const g=this.game,o=g.object(this.focus);
@@ -283,6 +285,10 @@ Fog.Panels=(()=>{
         section('让营地自己产出','水井加速附近的菜畦。兔舍用麦子或胡萝卜换绒棉和肥料。蜂箱在小屋附近更快产蜜，哨塔会自动驱雾。')+
         section('群岛远征','手记切到远征，前往四座驿站。交材料后，分别校正风轮、点亮星图、配对花果和调炉水，解锁航线与营地加成。回营地或驿站附近，从地图搭乘气球。')+
         section('三波守营','搭营旗，备好篝火和灯油。影兽会咬坏围栏，靠近营旗时用木头修补。三波全部挡下就能获得勋章和材料。')+
+        section('出海找潮印','按 N 打开航海。在初始营地或潮骨湾修船坞、钉船身、升风帆。初始木箱有草绳。用海图选目的地，或自己掌舵。E 互动，F 调帆、寻路或聚光，R 修船。登岛后到南边的救生圈回船。')+
+        section('抢在涨潮之前','沉钟号每天有两次开舱机会。先转动西南角绞盘，再取宝箱。涨潮前走到南边的救生圈，把战利品送进货舱。')+
+        section('三种守护者','看到树根或触腕的红圈就跑开，遇到白峰巨人则进金圈取暖。成功避开冲击后，趁守护者泛金时聚光。有船员在岸上时，帆船会原地等候。')+
+        section('专长与伙伴','采集、建造、登岛获取阅历。按 K 选专长，按 Z 施展。家园可建造牧场，驯养伙伴、照料幼崽。小队面板可以把进度导出到本机。')+
         section('和朋友一起','按 T 组队。向朋友发房间码或邀请链接。进房后共用营地、资源、信物和地图。用行囊递东西，靠近倒下的朋友按互动救人。所有在线队员都打开菜单时才会暂停。全员连续离线 15 分钟，房间和小队进度会被清除。')+
         section('捞鱼与晾晒','拿到捞鱼网后点河里的鱼群，在鱼漂进入金色区域时再互动。把两条银鳟挂上晾晒架，晴天要等 72 秒，雨雪天暂停计时。')+
         section('黑暗里有眼睛','火光能保护你。黑暗会损耗心神，影兽会靠近。提灯的闪光一次消耗 12 点灯火，能把它们逼退。松脂和夜光菇可以直接补充灯火。')+
@@ -307,9 +313,9 @@ Fog.Panels=(()=>{
       const bars=Object.entries(icons).map(([key,img])=>'<div class="condition">'+art(img)+'<strong>'+labels[key]+'</strong>'+
         '<div><i class="'+key+'" style="width:'+s[key]+'%"></i></div><b>'+Math.ceil(s[key])+'</b></div>').join('');
       return this.wardrobe()+'<div class="conditions">'+bars+'</div>'+
-      note((e.heat?'火边取暖中':e.sheltered?'帐篷遮雨':e.bright?'有光照明':'身在野外')+'　'+e.temp+'°C'+(s.hot?'　暖手石还剩 '+timeLeft(s.hot):''))+
+      note((e.place|| (e.heat?'火边取暖中':e.sheltered?'帐篷遮雨':e.bright?'有光照明':'身在野外'))+'　'+e.temp+'°C'+(s.hot?'　暖手石还剩 '+timeLeft(s.hot):''))+
       '<p>饱食或体温耗尽时会受伤。黑暗消耗心神，潮湿加重失温。吃饱、心情平静时靠近篝火，可以慢慢恢复生命。</p>'+
-      row(button('天色','weather'),primary('查看行囊','bag'));
+      row(button('天色','weather'),primary('旅人专长','talents'),button('查看行囊','bag'));
     }
     weather(){
       const e=this.game.env;
@@ -317,7 +323,8 @@ Fog.Panels=(()=>{
       const forecast=e.rain>.15?'等风停再去赶路，淋湿了先烤火。':e.forecast>0?'约 '+timeLeft(e.forecast)+' 后会有'+(e.snow?'风雪。':'阵雨。'):'今天余下的时间天气平稳。';
       return mainArt(e.rain>.16?e.snow?'snow':'rain':e.night>.59?'moon':'sun')+
         '<h3>'+e.season+' · 第 '+e.day+' 天　'+clock(e.hour)+'</h3>'+
-        '<p>'+Island.landmarks[e.zone].name+'，'+e.event+'，'+e.temp+'°C。'+forecast+'</p>'+
+        '<p>'+(e.place||Island.landmarks[e.zone].name)+'，'+e.event+'，'+e.temp+'°C。'+forecast+'</p>'+
+        Fog.Helm.forecast(this.s)+
         section('风向笔记','再过 '+(next[0]-this.game.yearIndex(e.day))+' 天进入'+next[1]+'。霜石岭上比营地冷得多，夜里出发要带好灯和暖手石。')+
         section('海边，正在'+(e.low?'退潮':'涨潮'),'每天 05–11 时和 17–23 时退潮，能和潮骨湾的渡鸦交易。')+
         row(button('身体状况','health'),primary('查看地图','map'));
@@ -328,6 +335,7 @@ Fog.Panels=(()=>{
         section('鼠标或触屏','点地面移动，点目标自动靠近互动。地图上标点后可沿路前往，途中随时可以停下或转向。摇杆推到外圈可以疾跑。制作建筑后点选位置，再确认搭建。滚轮可缩放。')+
         section('移动','WASD 或方向键走路，按住 Shift 疾跑。移动会打断采集。右键取消行走和搭建。')+
         section('与世界互动','E 或空格互动，L 开关提灯，F 闪光驱散，Q 吃保鲜期最短的食物。数字键 1–8 使用快捷物品。')+
+        section('航海与专长','N 打开海图，选中目的地再点航行。E 靠岸、拾取或回船。F 在航行时调帆，在岛上寻路，在金光亮起时聚光反击。R 补船，K 选择专长，Z 施展主动技能。')+
         section('营地和地图','B 行囊，C 制作，X 营地，M 地图，J 手记。单人打开面板会暂停。')+
         section('暂停','Esc 或 P 暂停，H 打开指南，V 切换声音，减号与加号调整远近。单人存档留在本机，小队由服务器保存。')+'</div>');
     }
@@ -341,16 +349,17 @@ Fog.Panels=(()=>{
           '<div class="rule">或加入朋友的小队</div>'+input('codeInput','房间码',n.invite,10,'朋友发来的 6 位码')+
           row(button('加入小队','joinTeam','',n.invite?'primary':'',n.busy),n.recent?button('归队 '+escape(n.recent),'returnTeam','','',n.busy):'')+'</div>'+
           (n.error?'<p class="netError">'+escape(n.error)+'</p>':'')+
+          row(button('导入小队存档 · 新建房间','restoreRoom','','small',n.busy))+
           note('同一房间用原昵称可接回角色和行囊，原窗口会下线。只把链接给信任的朋友。全员离线满 15 分钟后清除小队进度。');
       }
       const s=this.s;
       const roster=n.people.map(a=>{
         const self=a.seat===n.seat,d=Math.round(dist(a.player,s.player)/10);
-        const label=!a.online?'离线':a.down?'等待救援':Island.landmarks[Island.biome(a.player.x,a.player.y)].name;
-        const aid=a.down&&d<17;
+        const label=!a.online?'离线':a.down?'等待救援':a.area?(Fog.Sea.places[a.area]?.name||'日轮号'):Island.landmarks[Island.biome(a.player.x,a.player.y)].name;
+        const aid=a.down&&d<17&&!this.game.mariner();
         return '<div class="teammate'+(!a.online?' away':'')+'"><b style="background:'+Fog.teamColors[a.look]+'">'+(a.seat+1)+'</b>'+
-          '<div><strong>'+escape(a.name)+(self?' · 你':'')+'</strong><small>'+Fog.cast[a.look].name+' · '+label+(a.online&&!self?' · '+d+' 米':'')+'</small></div>'+
-          '<span>'+art('heart')+a.hp+'</span>'+(self?'':a.online?button(aid?'救援':'定位',aid?'rescue':'toFriend',a.seat,'small'):'')+'</div>';
+          '<div><strong>'+escape(a.name)+(self?' · 你':'')+'</strong><small>'+Fog.cast[a.look].name+' · '+label+(a.online&&!self&&!a.area&&!this.game.mariner()?' · '+d+' 米':'')+'</small></div>'+
+          '<span>'+art('heart')+a.hp+'</span>'+(self?'':a.online?(a.area||this.game.mariner()?button('海图','harbor','','small'):button(aid?'救援':'定位',aid?'rescue':'toFriend',a.seat,'small')):'')+'</div>';
       }).join('');
       return '<div class="invite"><div><small>房间码 · '+n.people.filter(a=>a.online).length+'/4 在线</small><strong>'+n.code+'</strong></div>'+primary('复制邀请链接','copyTeam')+'</div>'+
         '<input id="inviteUrl" readonly hidden value="'+escape(n.link)+'">'+
@@ -358,11 +367,12 @@ Fog.Panels=(()=>{
         '<div class="signals">'+Fog.shouts.slice(0,8).map((message,index)=>button(message,'signal',String(index))).join('')+'</div>'+
         (n.signal?row(button('定位 '+escape(n.signal.name)+' 的集结点','toSignal')):'')+
         note((n.unstored?'浏览器无法保存，请记住房间码和昵称。':'换设备用原昵称归队。')+'知道房间码和昵称就能接手角色，请只邀请信任的朋友。全员离线满 15 分钟后解散。')+
-        row(primary('回到岛上','close'),button('离开小队','teamMenu','','text'));
+        row(primary('继续旅途','close'),button('导出存档','archive'),button('离开小队','teamMenu','','text'))+
+        note('导出的文件含全队进度。导入时会生成新的房间码，原房间仍按 15 分钟规则解散。');
     }
     leave(){
       return mainArt('tent')+'<h3>回到单人旅途？</h3>'+note('队友可以继续玩。全员离线满 15 分钟后，房间和小队进度会被清除。期间有人归队就会取消倒计时。')+
-        row(button('留下','teamBack'),primary('回到单人','leaveTeam'));
+        row(button('留下','teamBack'),button('导出存档','archive'),primary('回到单人','leaveTeam'));
     }
     down(){
       const s=this.s,b=s.down;if(!b)return '';

@@ -1,6 +1,10 @@
 'use strict';
 Fog.Art=(()=>{
   const files={
+    mariners:['sloop hull dock lighthouse kraken tentacle shipwreck reefrock compassrose',[[15,4,390,392],[434,4,382,392],[843,8,406,396],[42,408,296,430],[367,411,517,427],[914,425,302,413],[26,847,378,398],[405,863,430,374],[855,850,380,393]]],
+    archipelago:['redkey greenkey bluekey treant yeti whirlpool coral rune treasure',[[16,4,374,393],[429,9,390,384],[851,17,391,376],[4,419,398,395],[431,415,391,402],[837,445,414,337],[15,847,391,381],[456,835,317,391],[842,853,381,370]]],
+    harbor:['kitchen depot conservatory paddock hound yak archway lifering capstan',[[11,11,395,378],[415,8,423,369],[842,6,405,380],[4,409,419,366],[439,421,370,349],[831,418,409,350],[8,796,416,444],[425,800,383,449],[821,806,423,416]]],
+    tidegoods:['pearl sap iceheart abyss lanternbrew salve starvial windcake chowder repairbox seamap sail tempest flood beetle eclipse',[[9,18,286,277],[372,7,229,297],[642,14,283,287],[962,20,272,280],[35,315,238,307],[317,331,301,279],[691,320,231,298],[946,340,298,263],[6,655,305,261],[317,636,297,289],[629,653,307,266],[949,628,293,301],[1,943,312,286],[319,944,304,293],[631,963,303,265],[942,946,311,292]]],
     keeper:['stand face side back reach asleep',[[125,5,298,495],[607,8,317,496],[1115,5,278,495],[111,518,299,498],[537,570,456,415],[1079,565,369,426]]],
     walk:['run0 run1 run2 run3 front0 front1 front2 front3 rear0 rear1 rear2 rear3',[[100,5,208,334],[467,6,177,333],[810,6,205,333],[1163,6,174,333],[113,366,178,341],[462,366,176,333],[810,366,175,341],[1158,366,175,338],[111,729,185,343],[465,729,173,342],[808,729,178,343],[1158,729,175,343]]],
     pines:['pine fir maple birch snag spruce',[[37,9,427,483],[538,4,408,484],[995,14,525,476],[38,510,424,500],[546,510,427,500],[1060,511,421,494]]],
@@ -45,7 +49,7 @@ Fog.Art=(()=>{
   // The original PNGs still work from file: and the local server.
   const sizes={};
   for(const k of 'buildings camp decor fauna finch forage frontier frost keeper lune pines sprig states'.split(' '))sizes[k]=[1536,1024];
-  for(const k of 'craftlands details emblems gear ground homestead meadow secrets starfall steps supplies wilder'.split(' '))sizes[k]=[1254,1254];
+  for(const k of 'mariners archipelago harbor tidegoods craftlands details emblems gear ground homestead meadow secrets starfall steps supplies wilder'.split(' '))sizes[k]=[1254,1254];
   for(const k of 'crossing fireloop sky'.split(' '))sizes[k]=[1774,887];
   for(const k of 'finchwalk lunewalk sprigwalk walk'.split(' '))sizes[k]=[1448,1086];
   const progressive=path.protocol==='https:'&&path.pathname==='/qiusheng/moth/art/';
@@ -69,7 +73,7 @@ Fog.Art=(()=>{
   function upgrade(){
     if(busy>=2||!queue.length||!playing||document.hidden)return;
     const file=queue.shift();busy++;
-    const full=innerWidth>=1050&&['pines','camp','frost','buildings','homestead','frontier'].includes(file);
+    const full=innerWidth>=1050&&['pines','camp','frost','buildings','homestead','frontier','mariners','archipelago','harbor'].includes(file);
     sheet(file,full?'':'normal').then(()=>{
       const app=Fog.play;
       if(app){

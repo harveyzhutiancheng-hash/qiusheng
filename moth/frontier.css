@@ -1,4 +1,4 @@
-/* The two new brass commands stay above touch actions on short screens. */
+/* Brass commands stay above touch actions on short screens. */
 #crewDock{position:absolute;right:var(--edge);top:44%;display:grid;gap:21px;transform:translateY(-50%)}
 #crewDock button{width:var(--medal)}
 #crewDock span{white-space:nowrap}
@@ -82,7 +82,7 @@
  #crewDock{display:flex;right:calc(var(--edge) + 150px);top:calc(var(--top) + 23px);gap:7px}
 }
 @media(max-height:420px) and (max-width:740px) and (orientation:landscape){
- #crewDock{top:51%;right:var(--edge);display:grid;gap:5px}
+ #crewDock{top:46%;right:var(--edge);display:grid;gap:5px}
  #crewDock .medallion{width:33px}
 }
 @media(max-height:650px) and (orientation:portrait){
@@ -140,3 +140,127 @@
 #travelers{display:block;width:114%;height:auto;max-height:35vh;object-fit:contain;margin:-7px -7% 18px;filter:drop-shadow(0 4px 9px #0c0909a3)}
 .intro p{margin-top:13px;color:#ffe2a7;letter-spacing:1px}
 @media(max-height:390px){.intro h1{font-size:43px;margin-bottom:10px}#travelers{max-height:31vh;margin-bottom:12px}}
+
+/* Ship's log, illustrated sea chart and port workshops. */
+#panel.harbor{width:min(695px,100%)}
+#panel:is(.landfall,.village,.pasture,.talents,.evacuate){width:min(556px,100%)}
+.logRibbon,.logbook,.forecast,.shipwright,.hcost,.hcost span,.catchGrid,.catchGrid div,.villagePlans button{display:flex;align-items:center}
+.logRibbon{justify-content:space-between;color:#673512;margin:1px 0 7px;font:800 17px/1.45 var(--serif)}
+.logRibbon small{font:700 13px/1.4 var(--sans)}
+#seachart{display:block;width:100%;height:auto;box-shadow:0 1px 3px #38150b8c;outline:1px solid #6a3c1f;border-radius:6px;cursor:pointer;touch-action:pan-y}
+.shipwright,.hcost,.catchGrid{gap:14px;justify-content:center;margin:12px 0 4px}
+.shipwright>div{position:relative;min-width:0;flex:1;max-width:132px;display:grid;justify-items:center;opacity:.64;filter:sepia(.7)}
+.shipwright i{font:700 29px var(--serif);color:#965427}
+.shipwright canvas{width:100%;height:clamp(55px,10vh,93px);object-fit:contain}
+.shipwright b{font:800 16px/1.6 var(--serif)}
+.shipwright .current,.shipwright .finished{filter:none;opacity:1}
+.shipwright .current b{color:#863413;border-bottom:2px solid #a65b1d}
+.shipwright .current canvas{filter:drop-shadow(0 1px 4px #ffa22b)}
+.shipwright .finished b,.hcost .enough{color:#37542a}
+.hcost,.catchGrid{flex-wrap:wrap;font:800 14px var(--sans)}
+.hcost span,.catchGrid div{gap:5px}
+.hcost .short{color:#922918}
+.hcost canvas,.catchGrid canvas{width:34px;height:34px;object-fit:contain}
+.chartStops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:12px 0}
+#panel .chartStops button{padding:4px 0;font-size:14px}
+.body .seaSummary{font-size:14px;margin-top:4px}
+.seaSummary strong{color:#772e14}
+#panel.harbor .buttonRow{margin-top:10px}
+#panel.harbor p.aside{margin:6px 0}
+.logbook,.forecast{gap:14px;text-align:left;margin:2px auto 10px}
+.logbook>div,.forecast>div,.villagePlans button>div{min-width:0;flex:1}
+.logbook .art,.forecast .art,.villagePlans canvas,.skillRoot .art{object-fit:contain;filter:drop-shadow(1px 2px 2px #53280947)}
+.logbook .art{width:99px;height:99px}
+.logbook h3{font-size:21px;margin:1px 0 4px}
+.body :is(.logbook,.forecast) p{font-size:14px;margin:2px 0}
+.forecast{padding-top:10px;margin-top:12px;border-top:1px dashed #78431683}
+.forecast .art{width:55px;height:55px}
+.forecast b{font:800 16px var(--serif)}
+.villagePlans,.skillSplit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.villagePlans button,.skillSplit button,.skillRoot{padding:8px 6px;border:1px solid #8f552f94;border-radius:6px;background:#ffe8b161;box-shadow:inset 0 0 10px #a2591f26;color:#542b16}
+.villagePlans button{gap:7px;text-align:left}
+.villagePlans canvas{width:61px;height:68px}
+:is(.villagePlans,.skillPath) b{font:900 16px/1.45 var(--serif)}
+:is(.villagePlans,.skillPath) small{display:block;font:600 13px/1.47 var(--sans);margin-top:2px}
+.skillPath{margin:8px auto}
+.skillRoot{position:relative;margin:0 auto 19px;max-width:302px}
+.skillRoot .art{display:block;width:69px;height:63px;margin:auto}
+.skillRoot:before,.skillRoot:after{content:'';position:absolute;left:50%;height:9px;bottom:-10px;border-left:1px solid #89481f}
+.skillRoot:after{left:9%;width:82%;bottom:-20px;border:1px solid #89481f;border-bottom:0}
+.skillSplit .chosen{background:#46603a;color:#fff1bb;border-color:#5a3418;opacity:1}
+.skillSplit button:disabled:not(.chosen){opacity:.75}
+.animalLine{border-top:1px dashed #73441c88;padding:8px 0}
+.animalLine .logbook,.animalLine .buttonRow{margin:4px 0}
+.animalLine .logbook .art{height:70px;width:83px}
+.animalLine .paperButton{min-width:0}
+.animalLine h3{font-size:18px}
+.sailing #touchAction{display:block}
+.sailing #crewDock [data-id=floor],.sailing #shelf [data-act=craft]{display:none}
+.sailing #sweep.gold{filter:drop-shadow(0 0 10px #ffca38) brightness(1.45)}
+.sailing #storm{background:linear-gradient(165deg,#192c2cee,#12242ef2);border-color:#e2bd75}
+.sailing #storm strong{color:#ffde93}
+.sailing #storm small{color:#fff3d3;white-space:nowrap}
+.sailing #storm meter{height:12px}
+.sailing :is(#touchAction,#torch) span{white-space:nowrap}
+@media(max-width:1080px) and (min-width:901px) and (pointer:fine){
+ .sailing #tools{gap:3px}
+ .sailing #tools .medallion{width:53px}
+}
+@media(max-width:615px){
+ .chartStops{grid-template-columns:repeat(3,minmax(0,1fr));margin:9px 0}
+ .logRibbon{font-size:15px}
+ .logRibbon small{font-size:12px}
+ .shipwright,.hcost{gap:6px}
+ .shipwright b,.body .logbook h3{font-size:16px}
+ .shipwright .art{height:63px}
+ .hcost span,.catchGrid div{font-size:12px}
+ .hcost canvas,.catchGrid canvas{width:26px;height:27px}
+ .logbook,.forecast{gap:8px}
+ .logbook .art,.animalLine .logbook .art{width:69px;height:75px}
+ .body :is(.logbook,.forecast) p,.body .seaSummary{font-size:13px}
+ .villagePlans{gap:5px}
+ .villagePlans button{flex-direction:column;text-align:center;gap:1px}
+ .villagePlans canvas{width:100%;height:57px}
+ .villagePlans small{font-size:12px}
+ #panel .animalLine button.small{min-width:0;font-size:13px;padding:3px 5px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #panel.harbor{width:min(100%,900px)}
+ .logRibbon{font-size:14px}
+ #seachart{max-width:405px;margin:0 auto}
+ .shipwright{margin-top:5px}
+ .shipwright canvas{height:42px}
+ .shipwright b{font-size:13px}
+ .sailing #crewDock{display:grid;right:var(--edge);top:45%}
+}
+@media(min-width:530px) and (max-height:540px) and (orientation:landscape){
+ #panel.harbor .body{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(232px,1fr);gap:14px;align-items:start}
+ .chartDesk{position:sticky;top:0}
+ .chartDesk .logRibbon{gap:4px;margin-bottom:4px;font-size:13px}
+ .chartDesk .logRibbon small{white-space:nowrap;font-size:12px}
+ .shipOrders .chartStops{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 5px}
+ .shipOrders .shipwright,.shipOrders .hcost{margin:2px 0;gap:5px}
+ .shipOrders .shipwright .art{height:42px}
+ #panel.harbor .shipOrders .buttonRow{margin-top:5px;gap:5px}
+ #panel.harbor .shipOrders .paperButton{font-size:13px;padding:4px 5px;min-height:34px}
+ .shipOrders .seaSummary,.shipOrders .seaSummary small{font-size:12px;margin:2px auto;line-height:1.45}
+ .shipOrders .seaSummary small .art{width:22px;height:22px}
+}
+@media(min-width:681px) and (max-width:834px) and (min-height:541px){
+ .sailing #storm{left:calc(50% + 30px);width:min(288px,100vw - 462px);font-size:13px;padding:6px}
+ .sailing #storm small{font-size:12px}
+}
+@media(max-width:680px) and (orientation:portrait){
+ .sailing #storm{top:calc(var(--top) + clamp(118px,33.5vw,156px));width:min(80vw,298px)}
+ .sailing #shelf,.sailing #crewDock{top:43%}
+}
+@media(max-width:680px) and (max-height:660px) and (orientation:portrait){
+ .sailing #storm{top:calc(var(--top) + 118px)}
+ .sailing #toastStack{top:calc(var(--top) + 181px);max-width:62vw}
+ .sailing #shelf,.sailing #crewDock{top:45%}
+}
+@media(max-width:620px) and (orientation:landscape) and (max-height:540px){
+ .sailing #storm{left:calc(50% + 12px);width:min(246px,100vw - 336px);padding:4px}
+}
+.seaSummary small{display:flex;gap:5px;align-items:center;justify-content:center;font:650 13px/1.4 var(--sans);color:#4e592e;margin-top:4px}
+.seaSummary small .art{width:27px;height:27px;object-fit:contain}

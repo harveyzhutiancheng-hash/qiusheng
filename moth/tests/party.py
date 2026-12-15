@@ -220,9 +220,10 @@ def test(browser):
     assert not errors, errors[:6]
     stage('party browser tests passed')
 
-with sync_playwright() as playwright:
-    browser=playwright.chromium.launch(channel='chrome',headless=True)
-    try:
-        test(browser)
-    finally:
-        browser.close()
+if __name__=='__main__':
+    with sync_playwright() as playwright:
+        browser=playwright.chromium.launch(channel='chrome',headless=True)
+        try:
+            test(browser)
+        finally:
+            browser.close()

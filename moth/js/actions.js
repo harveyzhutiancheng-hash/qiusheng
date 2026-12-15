@@ -2,6 +2,7 @@
 (() => {
   const {Island,Inventory:I,harvest,itemName,gear,siteNames,findPath,clamp,dist,depth,direction,day}=Fog;
   const names={
+    kitchen:'开火',depot:'仓库',conservatory:'照料暖棚',paddock:'照料伙伴',lighthouse:'看海图',archway:'村落',
     meteor:'拾取坠星',icebox:'打开冰柜',startree:'星灯树',mill:'查看磨坊',observatory:'观星台',glasshouse:'查看花房',kiln:'查看地火窑',
     cabin:'进小屋',well:'打水',hutch:'照料兔舍',apiary:'收蜂蜜',fence:'修围栏',gate:'开门',flag:'守营挑战',tower:'补充松脂',loom:'织布',smelter:'冶炼',boar:'驱赶野猪',
     crate:'查看遗珍',buoy:'查看潮位',sign:'看路牌',tent:'进帐篷',bell:'查看雾钟',pot:'炖煮',rack:'晾晒',bed:'照料菜畦',chest:'打开木箱',
@@ -118,7 +119,7 @@
     move(dt,drive){
       const s=this.s,p=s.player;
       let x=drive.x,y=drive.y,len=Math.hypot(x,y);
-      const speed=174*(s.look===3?1.1:1)*(s.posts.prairie.lit?1.12:1)*(this.env.road?1.35:1)*(this.env.mud?.43:1)*(s.equip.boots?1.18:1)*(s.heat<15?.77:1)*(s.food<10?.8:1)*(drive.sprint?1.4:1);
+      const speed=174*(s.tailwind>s.time?1.25:1)*(s.look===3?1.1:1)*(s.posts.prairie.lit?1.12:1)*(this.env.road?1.35:1)*(this.env.mud?.43:1)*(s.equip.boots?1.18:1)*(s.heat<15?.77:1)*(s.food<10?.8:1)*(drive.sprint?1.4:1);
       const before={x:p.x,y:p.y};
       let arrived=null;
       if(len>.09){
@@ -205,6 +206,12 @@
         this.emit('sound',d[4]||'rustle');return;
       }
       switch(kind){
+        case 'kitchen':this.emit('panel',{panel:'craft',focus:'chowder'});break;
+        case 'depot':this.emit('panel',{panel:'chest',focus:o.id});break;
+        case 'conservatory':this.villageOrder('grow',String(o.id));break;
+        case 'paddock':this.emit('panel',{panel:'pasture',focus:o.id});break;
+        case 'lighthouse':this.emit('panel',{panel:'harbor'});break;
+        case 'archway':this.emit('panel',{panel:'village'});break;
         case 'fire':this.feedFire(o);break;
         case 'boar':this.burst();break;
         case 'startree':this.note('星灯树 · 树下能持续恢复生命和心神','repair','startree');break;
@@ -278,6 +285,7 @@
         const n=o.kind==='shoal'&&s.charm==='shell'?base*2:base+Number(extra);
         result.push(itemName(key)+' +'+n);this.add(key,n);s.stats.gather+=n;
       }
+      this.gainSkill(1);
       state.until=s.time+day*delay*(this.env.season==='寒冬'&&['bramble','root','cap','herb','hive'].includes(o.kind)?2:1);
       this.emit('float',{x:o.x,y:o.y-46,key:first,msg:result.join('   ')});
       this.emit('sound','pickup');

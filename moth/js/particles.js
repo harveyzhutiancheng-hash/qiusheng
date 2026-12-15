@@ -93,6 +93,36 @@
         }
       }
     },
+    floodwater(g){
+      const {x,y,width:w,height:h,t}=this;
+      const size=23,left=Math.floor(x/230)*230-size,top=Math.floor(y/230)*230-size;
+      const cols=Math.ceil(w/size)+13,rows=Math.ceil(h/size)+13;
+      const key=[left,top,cols,rows].join();
+      if(this.flood?.key!==key){
+        // Rebuild only on crossing a tile. Use the same distance-to-water
+        // function as exposure, leaving the planks drawn above the water.
+        const layer=Art.canvas(cols,rows),c=layer.getContext('2d');
+        const data=c.createImageData(cols,rows),dots=[];
+        for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+          const px=left+i*size,py=top+j*size,n=Island.bank(px,py);
+          if(n< -16||n>348)continue;
+          const k=(j*cols+i)*4;
+          const foam=clamp((n-284)/42);
+          data.data[k]=31+127*foam;data.data[k+1]=109+107*foam;
+          data.data[k+2]=118+79*foam;
+          data.data[k+3]=(156-62*foam)*clamp((348-n)/18);
+          if((i*7+j*13)%11===0)dots.push({x:px,y:py,phase:i*4+j*11});
+        }
+        c.putImageData(data,0,0);this.flood={key,layer,dots};
+      }
+      g.save();g.drawImage(this.flood.layer,left-size/2,top-size/2,cols*size,rows*size);
+      g.strokeStyle='#e0f6d580';g.lineWidth=1.8;g.beginPath();
+      for(const a of this.flood.dots){
+        const px=a.x+8*Math.sin(a.phase+t),py=a.y+6*Math.sin(t*1.4+a.phase);
+        g.moveTo(px-15,py);g.quadraticCurveTo(px-8,py-4,px,py);g.quadraticCurveTo(px+8,py+3,px+16,py);
+      }
+      g.stroke();g.restore();
+    },
     groundWeather(g,s,e){
       const {t,x,y,width:w,height:h}=this;
       if(e.season!=='深秋'){
@@ -106,6 +136,7 @@
         }
         g.fillRect(x,y,w,h);g.restore();
       }
+      if(s.peril.key==='flood')this.floodwater(g);
       if(x+w<2020||y>2070||y+h<512)return;
       // The scalloped high-water mark follows the same curve as the beach.
       const start=Math.max(545,Math.floor(y/10)*10-18),end=Math.min(2040,y+h+15);
@@ -125,6 +156,17 @@
         }
         g.strokeStyle=['#fff3c7bb','#8edec8a9','#d5ebd39b','#bbd9c664'][k];g.lineWidth=2.4;g.stroke();
       }
+    },
+    thunder(g,s,x,y,w,h){
+      if(s.peril.key!=='tempest'||s.peril.bolt-s.time<8.46)return;
+      const intensity=clamp((s.peril.bolt-s.time-8.46)/.54);
+      g.save();g.globalAlpha=intensity*.28;g.fillStyle='#e3f1ff';g.fillRect(x,y,w,h);
+      g.globalAlpha=intensity*.72;g.lineWidth=3;g.strokeStyle='#fcf9ff';
+      g.shadowColor='#b5e5ff';g.shadowBlur=12;g.beginPath();
+      const px=x+w*(.18+.62*particles[Math.floor(s.peril.bolt)%320].x);
+      g.moveTo(px,y);
+      for(let i=1;i<11;i++)g.lineTo(px+Math.sin(i*618+s.peril.bolt)*27+23*i,y+i*h*.038);
+      g.stroke();g.restore();
     },
     precipitation(g,s,e){
       if(e.rain<=.01&&e.season!=='寒冬'&&e.zone!=='ridge'&&e.zone!=='summit')return;

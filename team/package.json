@@ -5,7 +5,7 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node server.cjs",
-    "test": "node test.cjs"
+    "test": "node test.cjs && node archive.test.cjs"
   },
   "dependencies": { "ws": "8.23.2" }
 }

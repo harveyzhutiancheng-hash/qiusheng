@@ -23,6 +23,7 @@ CHECK = """()=>{
     seen.push([name,r]);
   }
   const states={map:0,craft:'saw',bag:'berry',camp:1,journal:null,help:null,
+    harbor:null,talents:null,village:null,pasture:null,landfall:null,evacuate:null,
     health:null,weather:null,tent:0,chest:4,boat:6,arch:5,
     hive:g.world.objects.find(o=>o.kind==='hive').id,crate:g.world.keepsakes.shell.id,
     stag:s.animals.find(o=>o.kind==='stag').id,bell:2,pause:null,challenge:null,restart:null,team:null,leave:null,expedition:null,post:g.world.outposts.prairie.id,cabin:null};
@@ -62,6 +63,61 @@ CHECK = """()=>{
       if(scene.reserved.some(b=>clash(r,b)))errors.push('label touches HUD '+i);
     }
   }
+  // The sea overlay uses a different camera, action cluster and tide banner.
+  const original=JSON.stringify(s);
+  const checkChart=stage=>{
+    a.open('harbor');
+    const paper=el.querySelector('.body'), frame=paper.getBoundingClientRect();
+    const btn=paper.querySelector('[data-act=seaOrder]');
+    const chart=paper.querySelector('#seachart')?.getBoundingClientRect();
+    if(paper.scrollWidth>paper.clientWidth+4||!btn||!chart)errors.push('harbor overflow '+stage);
+    else if(innerHeight<=540&&innerWidth>=530&&innerWidth>innerHeight){
+      const box=btn.getBoundingClientRect();
+      if(box.bottom>frame.bottom+1||chart.bottom>frame.bottom+1||chart.right>box.left)
+        errors.push('chart and primary action should fit together '+stage+' '+Math.round(box.bottom-frame.bottom));
+    }
+    a.close();
+  };
+  checkChart('shipyard');
+  s.sea.stage=3;checkChart('boarding');g.seaOrder('board');checkChart('sailing');
+  for(const area of ['sea','reef','wood','ice','wreck']){
+    const crew=s.sea.crew;
+    for(let i=0;i<4;i++){
+      crew[i]={...crew[0],area,x:(i%2?1:-1)*(i<2?41:115),y:i<2?62:117};
+    }
+    const net={active:true,people:['阿棠','青禾','小满','阿砚'].map((name,seat)=>({name,seat,look:seat,online:true}))};
+    a.hud.update(true);
+    Fog.Ocean.draw({game:g,scene,net},0);
+    const f=scene.seaFrame;
+    const hud=f.reserved;
+    const hit=(q,r)=>Math.min(q.r,r.r)-Math.max(q.l,r.l)>3&&Math.min(q.b,r.b)-Math.max(q.t,r.t)>3;
+    if(area==='sea'){
+      for(const [i,b] of hud.entries()){
+        if(b.l< -1||b.t< -1||b.r>innerWidth+1||b.b>innerHeight+1)errors.push('marine HUD off screen '+i);
+        for(const [j,v] of hud.entries())if(j<i&&hit(v,b))errors.push('marine HUD overlap '+i+' vs '+j+' by '+
+          Math.ceil(Math.min(b.r,v.r)-Math.max(b.l,v.l))+'x'+Math.ceil(Math.min(b.b,v.b)-Math.max(b.t,v.t)));
+      }
+      if(document.querySelector('#storm small').scrollWidth>document.querySelector('#storm small').clientWidth+4)errors.push('marine prompt clipped');
+      g.challengeSea('deep');
+      a.hud.update(true);Fog.Ocean.draw({game:g,scene,net},0);
+      const boss=scene.seaFrame.boss;
+      if(!boss||boss.top<document.querySelector('#storm').getBoundingClientRect().bottom||
+         boss.bottom>=innerHeight*.62||boss.x<0||boss.x>innerWidth)errors.push('sea boss covered or clipped');
+      s.sea.battle=null;
+    }else{
+      if(scene.nameplates.length!==4)errors.push(area+' missing crew');
+      for(const t of scene.nameplates){
+        if(scene.nameplates.some(b=>hit(t.rect,b.body)||(b!==t&&hit(t.rect,b.rect)))||hud.some(b=>hit(t.rect,b)))
+          errors.push(area+' crowded names');
+      }
+      if(f.labels.some(t=>hud.some(b=>hit(t,b))))errors.push(area+' HUD covers item');
+    }
+    if(area==='wood'||area==='ice'){
+      g.challengeSea(area);s.sea.battle.light=s.time+2;
+      a.hud.update(true);Fog.Ocean.draw({game:g,scene,net},0);s.sea.battle=null;
+    }
+  }
+  Object.assign(s,JSON.parse(original));g.env=g.weather();a.render(0);
   return errors;
 }"""
 

@@ -4,13 +4,13 @@
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const {randomInt,randomBytes,createHash}=require('node:crypto');
 const sharedDir=fs.existsSync(path.join(__dirname,'public/moth/js'))?path.join(__dirname,'public/moth/js'):path.join(__dirname,'../moth/js');
-for(const name of 'core island path catalog inventory journey actions camp wildlife bell secrets trials frontier starfall'.split(' ')){
+for(const name of 'core island path catalog inventory journey actions camp wildlife bell secrets trials frontier starfall maritime village'.split(' ')){
   const filename=path.join(sharedDir,name+'.js');
   vm.runInThisContext(fs.readFileSync(filename,'utf8'),{filename});
 }
 const F=vm.runInThisContext('Fog');
 const {Island,Journey,Inventory:I,items,itemName,recipes,dist,clamp,day}=F;
-const common='seed version mode time started rng nodes structures drops animals nextId raidAt crowsAt alertUntil journal trail visited quests ritual ritualWait endless won finished siege siegeWait honors posts frontier starfall nights'.split(' ');
+const common='seed version mode time started rng nodes structures drops animals nextId raidAt crowsAt alertUntil journal trail visited quests ritual ritualWait endless won finished siege siegeWait honors posts frontier starfall nights sea pasture peril'.split(' ');
 const fresh=()=>({x:0,y:0,sprint:false});
 const num=x=>typeof x==='number'&&Number.isFinite(x);
 const point=p=>p&&num(p.x)&&num(p.y)&&Math.abs(p.x)<6900&&Math.abs(p.y)<5500;
@@ -46,7 +46,7 @@ class Member{
       });
     }
     g.team=this;
-    g.neighbors=()=>this.room.active().filter(a=>a!==this).map(a=>({...a.game.s.player,lantern:a.game.s.lantern,starling:a.game.s.equip.starling}));
+    g.neighbors=()=>this.room.active().filter(a=>a!==this&&!a.game.mariner()).map(a=>({...a.game.s.player,lantern:a.game.s.lantern,starling:a.game.s.equip.starling}));
     g.rescueStep=dt=>this.rescue(dt);
     if(!data){
       const spot=g.landing([{x:0,y:0},{x:-103,y:100},{x:108,y:-57},{x:-96,y:-102}][seat]);
@@ -57,7 +57,7 @@ class Member{
   }
   profile(){
     const s=this.game.s,p=s.player;
-    return {seat:this.seat,name:this.name,look:s.look,online:!!this.link,menu:this.menu,hp:Math.ceil(s.hp),food:Math.ceil(s.food),
+    return {seat:this.seat,name:this.name,look:s.look,online:!!this.link,menu:this.menu,area:this.game.mariner()?.area||'',pet:s.pet,hp:Math.ceil(s.hp),food:Math.ceil(s.food),
       player:{x:qr(p.x),y:qr(p.y),walking:p.walking,facing:p.facing,travel:Math.round(p.travel)},
       down:s.down?Math.ceil(s.down.until):0,lantern:s.lantern,starling:!!s.equip.starling,job:s.job?{kind:s.job.kind,left:qr(s.job.left),span:s.job.span}:null,
       sleep:!!s.sleep,flash:qr(s.flash),pain:qr(s.pain),speech:this.speech};
@@ -79,7 +79,7 @@ class Member{
   announce(msg,icon){this.room.all('note',{msg,icon,kind:'repair'});}
   games(){return this.room.active().map(a=>a.game);}
   closest(a){
-    const live=this.games().filter(g=>!g.s.down);
+    const live=this.games().filter(g=>!g.s.down&&!g.mariner());
     if(a.kind==='fox'&&a.fed>this.room.s.time){
       const owner=live.find(g=>g.team.seat===a.owner);
       if(owner)return owner;
@@ -134,7 +134,8 @@ class Member{
   stop(){this.drive=fresh();this.until=0;}
   give(other,key){
     const g=this.game;
-    if(!other?.link||other===this||other.game.s.down||dist(other.game.s.player,g.s.player)>220)
+    if(!other?.link||other===this||other.game.s.down||other.game.mariner()?.area!==g.mariner()?.area||
+      dist(g.mariner()||g.s.player,other.game.mariner()||other.game.s.player)>220)
       return g.note('靠近队友才能递东西','warn');
     if(!Object.hasOwn(items,key)||!items[key].weight||!g.qty(key))return;
     if(!I.room(other.game.s.bag,key,other.game.capacity))return g.note('对方的行囊装不下了','warn');
@@ -143,17 +144,20 @@ class Member{
       other.game.note(this.name+'递来一份'+itemName(key),'pickup',key);
     }
   }
-  getView(){
-    const g=this.game,s=g.s;
+  frame(batch=this.room.broadcastView()){
+    const s=this.game.s;
     const visible=s.animals.filter(a=>dist(s.player,a)<1910||a.kind==='stag');
-    return snapshot({...s,animals:visible});
-  }
-  frame(){
-    const now=this.getView(),prev=this.prev;this.prev=now;
-    const frame={type:'frame',ack:this.ack,goal:this.game.goal,events:this.events.splice(0),signal:this.room.signal,
-      people:this.room.members.map(a=>a.profile())};
-    if(!prev)frame.state=now;
-    else frame.diff=changeSet(prev,now);
+    const personal=snapshot({...getPersonal(s),animals:visible});
+    const {shared,people,changes}=batch,prev=this.prev;
+    this.prev={shared,personal};
+    const frame={type:'frame',ack:this.ack,goal:this.game.goal,events:this.events.splice(0),signal:this.room.signal,people};
+    if(!prev)frame.state={...shared,...personal};
+    else{
+      // A slow socket can skip a broadcast. Compare against the last frame
+      // that member actually received, not simply the previous room tick.
+      if(!changes.has(prev.shared))changes.set(prev.shared,changeSet(prev.shared,shared));
+      frame.diff=changes.get(prev.shared).concat(changeSet(prev.personal,personal));
+    }
     return frame;
   }
   command(m,now){
@@ -185,6 +189,14 @@ class Member{
       if(this.drive.x||this.drive.y){this.menu=false;s.started=true;}
       this.until=now+920;return;
     }
+    if(op==='sea'||op==='village'){
+      const arg=typeof m.arg==='string'&&/^[a-z0-9]{0,18}$/.test(m.arg)?m.arg:'';
+      if(op==='village')return g.villageOrder(key,arg);
+      if(key==='go'&&!point(m.point))return;
+      if(key==='go'||key==='act'||key==='board'||key==='route')this.stop();
+      return g.seaOrder(key,arg,m.point?.x,m.point?.y);
+    }
+    if(g.mariner()&&!['use','give'].includes(op))return;
     if(op==='go'||op==='travel'){
       if(!point(m.point)||this.pathAt>now)return;
       this.pathAt=now+220;
@@ -200,7 +212,7 @@ class Member{
       case 'look':g.changeLook(m.look);break;
       case 'stop':g.halt();g.clearJob();this.stop();break;
       case 'action':{
-        const down=room.active().find(t=>t.game.s.down&&dist(t.game.s.player,s.player)<175);
+        const down=room.active().find(t=>!t.game.mariner()&&t.game.s.down&&dist(t.game.s.player,s.player)<175);
         if(down&&!s.job)return this.revive(down);
         if(s.job||!o)return g.action();
         if(g.live(o))g.interact(o);
@@ -241,12 +253,21 @@ class Room{
     const seed=data?.s.seed??randomInt(16,1999999999);
     this.world=new Island(seed);
     if(data){
-      this.s=data.s;
+      const upgraded={...data.s};
+      F.Sea.init(upgraded);F.Village.init(upgraded);
+      this.s=Object.fromEntries(common.map(k=>[k,upgraded[k]]));
       for(const a of data.members)this.members.push(new Member(this,a.seat,a.name,a.hash,a.data));
     }else{
       const init=new Journey(seed,null,()=>{},mode,this.world);
       this.s=Object.fromEntries(common.map(k=>[k,init.s[k]]));
     }
+  }
+  restore(link,seat){
+    // Only reached for a locally signed snapshot. No credential from the
+    // source room can resume a member of the newly created room.
+    const token=randomBytes(24).toString('base64url');
+    for(const member of this.members)member.hash=tokenHash(member.seat===seat?token:randomBytes(24));
+    return this.enter(link,'',token,true);
   }
   enter(link,name,token,onlyResume=false,look=null){
     const id=token&&tokenHash(token);
@@ -295,6 +316,11 @@ class Room{
     this.all('note',{msg:a.name+'暂时离开了',kind:'info',icon:'friends'});
   }
   active(){return this.members.filter(a=>a.link);}
+  broadcastView(){
+    // Copy the ship, buildings and world once per broadcast. Visibility,
+    // inventory, controls and individual events still belong to each member.
+    return {shared:snapshot({...this.s,animals:undefined}),people:this.members.map(a=>a.profile()),changes:new Map()};
+  }
   all(kind,data){for(const a of this.active())a.enqueue(kind,data);}
   ping(a,p,n){
     const s=this.s;
@@ -307,7 +333,8 @@ class Room{
     const online=this.active(),s=this.s;
     if(!online.length||!s.started||s.won&&!s.endless||online.every(a=>a.menu&&!a.game.s.down))return;
     s.time+=dt;
-    const live=online.filter(a=>!a.game.s.down);
+    const land=online.filter(a=>!a.game.mariner());
+    const live=land.filter(a=>!a.game.s.down);
     const lead=(live.length?live:online).reduce((a,b)=>dist(a.game.s.player,this.world.fire)<dist(b.game.s.player,this.world.fire)?a:b);
     const primary=lead.game;
     for(const a of online){
@@ -319,7 +346,7 @@ class Room{
     const env=primary.weather();
     primary.campTick(dt,env);
     const focus=live.length&&!s.ritual?live[Math.floor(s.time/12)%live.length].game:primary;
-    focus.wildlife(dt,focus.weather());
+    if(land.length)focus.wildlife(dt,focus.weather());
     if(s.ritual)primary.bellTick(dt,env);
     if(Math.floor(s.time)>Math.floor(s.time-dt)){
       const delta=env.season==='长夏'?1.55:env.season==='寒冬'?.7:1;

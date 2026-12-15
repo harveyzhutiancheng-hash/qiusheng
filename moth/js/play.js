@@ -14,7 +14,7 @@
   const controls={
     KeyB:'bag',KeyC:'craft',KeyJ:'journal',KeyM:'map',KeyV:'audio',KeyP:'pause',KeyH:'help',
     KeyL:'lamp',KeyF:'pulse',KeyE:'interact',Space:'interact',Escape:'pause',KeyX:'camp',
-    KeyQ:'eat',KeyT:'team',KeyG:'homestead',KeyR:'rotate'
+    KeyQ:'eat',KeyT:'team',KeyG:'homestead',KeyR:'rotate',KeyN:'harbor',KeyK:'talents',KeyZ:'talent'
   };
   class Play {
     constructor(){
@@ -92,6 +92,7 @@
         case 'end':
           this.save();audio.play(v==='loss'?'lose':'win');this.open(v);break;
         case 'panel':this.open(v.panel,v.focus);break;
+        case 'close':this.close();break;
         case 'pulse':case 'float':case 'dust':this.scene.emit(type,v);break;
         case 'dawn':audio.play('dawn');this.hud.toast('第 '+v.day+' 天  ·  '+v.season,'info','sun');break;
         case 'zone':if(innerWidth<681)this.hud.toast(Island.landmarks[v].name,'info','map');break;
@@ -124,6 +125,7 @@
       this.hud.layout();this.hud.update(true);
       this.dirty=true;
       if(this.panel==='map')this.pages.chart?.repaint();
+      if(this.panel==='harbor')Fog.Helm.drawChart(this.pages);
     }
     zoom(z){
       this.prefs.zoom=this.scene.zoom=clamp(z,.78,1.38);
@@ -164,6 +166,7 @@
     cancelBuild(){this.placing=null;this.ghost=null;this.pinned=false;}
     act(action,key){
       const g=this.game,s=g.s;
+      if(Fog.Helm.handle(this,action,key))return;
       if(action==='homestead'){if(!this.panel)this.open('craft','floor');return;}
       if(action==='rotate'){
         if(this.placing&&this.ghost&&['fence','gate'].includes(this.placing)){
@@ -212,7 +215,7 @@
         }
         case 'quick':
           if(!key)return;
-          if(items[key]?.effects||['resin','oil','wood','glimmer','fish','recall'].includes(key))g.use(key);
+          if(items[key]?.effects||['resin','oil','wood','glimmer','fish','recall','lanternbrew'].includes(key))g.use(key);
           else this.open('bag',key);break;
       }
       this.refresh();
@@ -243,6 +246,7 @@
     }
     target(x,y,touch,click){
       if(this.panel||this.game.s.sleep)return;
+      if(this.game.mariner())return Fog.Ocean.target(this,x,y,click);
       const pos=this.scene.unproject(x,y);
       if(this.placing){
         if(click||(!this.pinned&&!touch))this.aim(pos);
@@ -313,7 +317,7 @@
       });
       c.addEventListener('pointerleave',()=>{this.hud.tipOff();this.hover=null;});
       c.addEventListener('pointerdown',e=>{
-        if(e.button===2){if(this.placing)this.cancelBuild();else if(this.net.active)this.net.send('stop');else{this.game.halt();this.game.clearJob();}return;}
+        if(e.button===2){if(this.game.mariner())return this.act('stopWalk');if(this.placing)this.cancelBuild();else if(this.net.active)this.net.send('stop');else{this.game.halt();this.game.clearJob();}return;}
         if(e.button===0)this.target(e.clientX,e.clientY,e.pointerType!=='mouse',true);
       });
       c.addEventListener('wheel',e=>{
@@ -341,7 +345,12 @@
       return {x:held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),y:held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),sprint:held('ShiftLeft','ShiftRight')};
     }
     render(dt){
-      this.scene.draw(this.game.s,this.game.env,dt,{people:this.net.others(),self:this.net.active?this.net.people[this.net.seat]:null,hover:this.hover,target:this.game.goal,ghost:this.ghost,openChest:this.panel==='chest'?this.pages.focus:null});
+      if(this.game.mariner())Fog.Ocean.draw(this,dt);
+      else{
+        this.scene.seaFrame=null;
+        this.scene.draw(this.game.s,this.game.env,dt,{people:this.net.others().filter(a=>!a.area),self:this.net.active?this.net.people[this.net.seat]:null,
+          hover:this.hover,target:this.game.goal,ghost:this.ghost,openChest:this.panel==='chest'?this.pages.focus:null});
+      }
       this.hud.update();this.dirty=false;
     }
     loop(now){
@@ -356,7 +365,10 @@
           this.render(dt);
         }else if(this.dirty)this.render(0);
         const e=g.env;
-        audio.update({night:e.night,wind:e.wind,fire:clamp(1-e.fireD/390),walking:g.s.player.walking,paused:!!this.panel});
+        const sailor=g.mariner(),boat=g.s.sea.ship;
+        audio.update({night:e.night,wind:e.wind,fire:sailor?0:clamp(1-e.fireD/390),
+          surf:sailor?.area==='sea'?.42+Math.hypot(boat.vx,boat.vy)/475:sailor?.51:0,
+          walking:(sailor||g.s.player).walking,paused:!!this.panel});
       }
       requestAnimationFrame(this.loop);
     }

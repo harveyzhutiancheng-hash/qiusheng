@@ -7,7 +7,7 @@
       const s=this.s,p=s.player;
       let near=null,distance=reach;
       for(const o of [this.world.fire,...s.structures]){
-        if(o.kind!==kind)continue;
+        if(o.kind!==kind&&!(kind==='pot'&&o.kind==='kitchen'))continue;
         const d=dist(p,o);
         if(d<distance){near=o;distance=d;}
       }
@@ -16,6 +16,9 @@
     reason(id){
       const s=this.s,r=recipeFor(id);
       if(!r)return '没有这种配方';
+      if(this.mariner())return '回港后才能制作';
+      const role=Fog.Village.roles.findIndex(o=>o.recipe===id);
+      if(role>=0&&(s.look!==role||s.skills[role].path<0))return Fog.cast[role].name+'选择专长后解锁';
       if(r.need==='fire'&&!this.weather().heat)return '需要靠近燃烧的篝火';
       if(r.need&&r.need!=='fire'&&!this.station(r.need))return '需要靠近'+stations[r.need];
       if(gear[id]&&s.equip[id])return gear[id][1]?'工具仍可使用':'已经穿戴';
@@ -82,7 +85,7 @@
       if(id==='rack')state.dry=[];
       if(id==='bed'){state.crop=0;state.plant='carrot';}
       if(Fog.storage(o))state.store=I.create();
-      s.started=true;s.structures.push(o);s.stats.built++;
+      s.started=true;s.structures.push(o);s.stats.built++;this.gainSkill(2);
       this.note(r.title+'搭好了','craft',id);
       this.log('在'+Island.landmarks[this.env.zone].name+'搭起了'+r.title+'。',id);
       this.emit('dust',o);this.emit('save');return true;
@@ -92,6 +95,7 @@
       if(this.s.siege?.id===o.id||this.s.siege?.fire===o.id)return this.note('守营中，先别拆这里','warn');
       if(this.team&&o.owner!==this.team.seat&&this.team.seat!==0)return this.note('只有建造者或队长可以拆除','warn');
       const s=this.s,node=this.node(o);
+      if(o.kind==='paddock'&&s.pasture.brood)return this.note('幼崽还在牧场里，先别拆','warn');
       if(node.store&&I.mass(node.store)>0||node.dry?.length)return this.note('先把里面的东西取出来','warn');
       const r=recipeFor(o.kind);
       for(const id of node.under||[])if(s.nodes[id]?.covered===o.id)delete s.nodes[id].covered;
@@ -162,6 +166,7 @@
     },
     campTick(dt,env){
       this.homesteadTick(dt,env);
+      this.seaWorld(dt);this.villageStep(dt);
       const s=this.s;
       for(const o of [this.world.fire,...s.structures]){
         const node=this.node(o);
@@ -178,6 +183,8 @@
           }
         }
         if(node.crop!=null&&node.crop<140){
+          if(s.peril.key==='beetle'&&!s.structures.some(q=>q.kind==='conservatory'&&dist(o,q)<380)&&
+            !(this.team?this.team.games():[this]).some(g=>!g.mariner()&&g.s.pet==='hound'&&dist(g.s.player,o)<420))continue;
           node.crop+=dt*(140/Fog.crops[node.plant||'carrot'].span)*(this.irrigated(o)?1.6:1)*(s.posts.bloom.lit?1.4:1)*(env.rain>.15&&!env.snow?1.65:env.season==='寒冬'?.6:1);
           if(node.crop>=140)this.note(itemName(node.plant||'carrot')+'可以收获了','pickup',node.plant||'carrot');
         }
