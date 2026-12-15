@@ -1,0 +1,28 @@
+# Dependencies, room saves and machine settings
+node_modules/
+worlds/
+*.json.new
+*.env
+.env*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+.npmrc
+
+# Local tests and editors
+__pycache__/
+*.py[cod]
+.venv/
+.envrc
+.pytest_cache/
+playwright-report/
+test-results/
+*.log
+*.tmp
+*.swp
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,11 @@
+{
+  "name": "fogbell-island",
+  "private": true,
+  "version": "1.0.0",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node test.cjs"
+  },
+  "dependencies": { "ws": "8.23.2" }
+}

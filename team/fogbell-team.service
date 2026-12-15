@@ -1,0 +1,37 @@
+[Unit]
+Description=Fogbell Island cooperative rooms
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/fogbell/current/team
+ExecStart=/opt/fogbell/runtime/node --max-old-space-size=300 /opt/fogbell/current/team/server.cjs
+Environment=FOG_PORT=8786
+Environment=FOG_WORLDS=/var/lib/fogbell-team
+EnvironmentFile=/etc/fogbell/team.env
+Environment=NODE_ENV=production
+DynamicUser=true
+StateDirectory=fogbell-team
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryMax=480M
+TasksMax=64
+TimeoutStopSec=8
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

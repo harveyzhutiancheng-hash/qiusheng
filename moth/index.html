@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#281d16">
+<meta name="color-scheme" content="dark">
+<title>雾钟岛 · 雪境余火</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="journal.css">
+<link rel="stylesheet" href="frontier.css">
+</head>
+<body>
+<main id="island">
+  <canvas id="world" aria-label="雾钟岛荒野，使用方向键或点按地面移动"></canvas>
+  <div id="hud" hidden>
+    <button id="vitals" data-act="health" aria-label="生存状态"><canvas width="632" height="282"></canvas></button>
+    <button id="sky" data-act="weather" aria-label="天色与潮汐"><canvas width="352" height="392"></canvas></button>
+    <div id="switches">
+      <button class="stud" data-act="pause" aria-label="暂停" data-tip="暂停  Esc"><canvas data-art="medal"></canvas><svg viewBox="0 0 32 32"><path d="M8 6h6v20H8zM18 6h6v20h-6z"/></svg></button>
+      <button class="stud" data-act="audio" aria-label="切换声音" data-tip="声音  V"><canvas data-art="medal"></canvas>
+        <svg viewBox="0 0 32 32"><path d="M4 12h6l8-6v20l-8-6H4z"/><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path id="enabled" d="M21 12q4 4 0 8m3-12q8 8 0 16"/><path id="disabled" d="m22 13 6 6m0-6-6 6"/></g></svg>
+      </button>
+    </div>
+    <button id="region" data-act="journal" aria-label="雾钟任务">
+      <canvas data-art="plaque"></canvas>
+      <strong id="zone"></strong><small id="goal"></small>
+    </button>
+    <nav id="shelf" aria-label="探索工具">
+      <button class="medallion" data-act="craft" aria-label="制作" data-tip="制作  C"><canvas data-art="medal"></canvas><canvas data-art="craft"></canvas><span>制作</span><kbd>C</kbd></button>
+      <button class="medallion" data-act="journal" aria-label="手记" data-tip="守灯人手记  J"><canvas data-art="medal"></canvas><canvas data-art="book"></canvas><span>手记</span><kbd>J</kbd><i id="unread" hidden></i></button>
+      <button class="medallion" data-act="map" aria-label="地图" data-tip="岛屿地图  M"><canvas data-art="medal"></canvas><canvas data-art="map"></canvas><span>地图</span><kbd>M</kbd></button>
+    </nav>
+    <nav id="crewDock" aria-label="家园和小队">
+      <button class="medallion" data-act="team" id="crew" aria-label="好友组队" data-tip="和朋友组队  T"><canvas data-art="medal"></canvas><canvas data-art="friends"></canvas><span id="crewLabel">组队</span><kbd>T</kbd></button>
+      <button class="medallion" data-act="craft" data-id="floor" aria-label="家园建造" data-tip="家园建造  G"><canvas data-art="medal"></canvas><canvas data-art="cabin"></canvas><span>建造</span><kbd>G</kbd></button>
+    </nav>
+    <button id="waypoint" data-act="map" hidden><i></i><span></span></button>
+    <div id="toastStack" aria-live="polite"></div>
+    <div id="badges"></div>
+    <div id="cargo">
+      <div id="slots"></div>
+      <button class="medallion" data-act="bag" data-tip="行囊与装备  B" aria-label="行囊"><canvas data-art="medal"></canvas><canvas data-art="pack"></canvas><span id="mass"></span><kbd>B</kbd></button>
+    </div>
+    <div id="pad" aria-label="移动摇杆"><div id="stick"></div></div>
+    <div id="tools">
+      <button id="torch" class="medallion" data-act="lamp" aria-label="开关提灯" data-tip="开关提灯  L"><canvas data-art="medal"></canvas><canvas data-art="lamp"></canvas><span id="fuel"></span><kbd>L</kbd></button>
+      <button id="sweep" class="medallion" data-act="pulse" aria-label="提灯闪光" data-tip="闪光驱散影兽，消耗 12 点灯火  F"><canvas data-art="medal"></canvas><canvas data-art="moth"></canvas><span>闪光</span><kbd>F</kbd></button>
+      <button id="touchAction" class="medallion" data-act="interact" aria-label="互动"><canvas data-art="medal"></canvas><canvas data-art="crest" id="touchIcon"></canvas><span>互动</span></button>
+    </div>
+    <button id="interact" data-act="interact" hidden><kbd>E</kbd><span></span></button>
+    <div id="progress" hidden><div></div></div>
+    <button id="fishBar" data-act="interact" hidden><span>鱼漂进入金色区域时收网</span><div><i></i><b></b></div><strong>收网 <kbd>E</kbd></strong></button>
+    <div id="tutorial"><span class="desktop">点选目标互动　<kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 疾跑</span><span class="touch">轻点地面移动，点选目标互动</span></div>
+    <button id="journey" data-act="stopWalk" hidden></button>
+    <div id="buildBar" hidden><div id="buildHint"></div><div><button data-act="cancelBuild">结束</button><button data-act="rotate" id="rotate">旋转 R</button><button data-act="build">在此搭建</button></div></div>
+    <div id="storm" hidden><strong></strong><small></small><meter min="0" max="1"></meter></div>
+    <button id="nap" data-act="wake" hidden><canvas data-art="moon"></canvas><strong>休憩中</strong><span>轻点醒来</span></button>
+  </div>
+  <div id="shade" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></section></div>
+  <div id="connection" hidden><b></b><button data-act="leaveTeam">回到单人</button></div>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <div id="notices" aria-live="polite"></div>
+  <div id="loading">
+    <div class="intro"><small>雪 境 余 火</small><h1>雾钟岛</h1>
+      <canvas id="travelers" width="700" height="276" aria-hidden="true"></canvas>
+      <div><i></i></div><p>守灯人正在渡海</p>
+    </div>
+  </div>
+</main>
+<script src="js/load.js"></script>
+</body>
+</html>

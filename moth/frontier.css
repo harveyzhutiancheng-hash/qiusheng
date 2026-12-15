@@ -1,0 +1,142 @@
+/* The two new brass commands stay above touch actions on short screens. */
+#crewDock{position:absolute;right:var(--edge);top:44%;display:grid;gap:21px;transform:translateY(-50%)}
+#crewDock button{width:var(--medal)}
+#crewDock span{white-space:nowrap}
+#crewDock kbd{left:-3px;right:auto}
+#connection{position:absolute;inset:0;background:#1e120ecc;z-index:15;display:grid;align-content:center;justify-content:center;text-align:center;gap:16px}
+#connection button{padding:10px 16px;border:1px solid #debc72;border-radius:5px;background:#57341f}
+#panel:is(.team,.down,.leave,.flag,.post,.cabin){width:min(526px,100%)}
+#panel input{min-width:0;flex:1;border:1px solid #855b33;border-radius:6px;background:#ffeecc8a;color:#442110;box-shadow:inset 1px 2px 4px #874f2226;padding:9px 11px;font:600 16px var(--sans);user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#panel input:focus{outline:2px solid #865528}
+#panel input::placeholder{color:#885c39;opacity:1}
+#panel #codeInput{text-transform:uppercase;letter-spacing:.18em}
+#panel #codeInput::placeholder{letter-spacing:0}
+#panel #inviteUrl{width:100%;margin-bottom:8px}
+#panel .teamIntro,#panel .invite,#panel .teammate,.teammate span,#panel .teamForm label,.flights,.runes{display:flex;align-items:center}
+.teamIntro{justify-content:center;gap:18px;text-align:left;margin:4px 0 14px}
+.teamIntro .art{width:114px;height:91px;object-fit:contain;filter:drop-shadow(1px 3px 2px #53280944)}
+.body .teamIntro p{margin:2px 0;font-size:14px}
+.teamForm{margin:0 auto;max-width:370px}
+.teamForm label{gap:10px;text-align:left;font-size:15px;font-weight:700}
+.teamForm .primary{flex:1}
+.rule{display:flex;gap:12px;align-items:center;margin:18px 0 13px;font:700 14px var(--serif)}
+.rule:before,.rule:after{content:'';flex:1;border-top:1px solid #65351666}
+.body .netError{font-weight:700;color:#982916}
+.invite{justify-content:space-between;gap:7px;margin:5px 0 14px;text-align:left}
+.invite strong{display:block;font:900 27px/1.25 monospace;letter-spacing:.13em;user-select:all;-webkit-user-select:all}
+.teammate{padding:8px 2px;gap:12px;border-top:1px dashed #6535165c;text-align:left}
+.teammate>b{border:1px solid #513215;border-radius:50%;width:27px;height:27px;text-align:center;color:#fff2c9;font-weight:800;line-height:25px;box-shadow:0 0 0 2px #f6dfa4,0 0 0 3px #6f4428;}
+.teammate>div{flex:1;min-width:0}
+.teammate strong,.teammate small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.teammate span{gap:4px}
+.teammate canvas{width:21px}
+.teammate.away{opacity:.58}
+.signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+#panel .signals button,#panel .small{font:750 14px var(--serif);min-height:33px;padding:4px 7px}
+.outposts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.outposts button{display:flex;align-items:center;text-align:left;gap:12px;padding:13px 8px;border:1px solid #80431969;border-radius:5px;background:#f8deac70}
+.outposts canvas{width:70px;height:76px;object-fit:contain}
+.outposts strong{font:900 16px var(--serif)}
+.outposts p,.outposts small{font-size:13px}
+.outposts small{color:#794119}
+.runes{margin:19px 0;gap:20px;justify-content:center}
+.runes button{position:relative;width:min(72px,19vw);aspect-ratio:1;filter:drop-shadow(0 2px 2px #321a1477)}
+.runes canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.runes canvas+canvas{inset:20%;width:60%;height:60%}
+.runes .locked{filter:drop-shadow(0 0 7px #ed7c10)}
+.flights{justify-content:center;flex-wrap:wrap;gap:7px;font-size:13px;margin:6px 0}
+.flights canvas{width:31px;height:37px;object-fit:contain}
+#panel .flights button{font-size:13px}
+#buildBar button{min-width:60px;margin:6px 3px 0;padding:6px 10px}
+#buildBar{z-index:2}
+@media(max-width:720px){
+ #crewDock{top:43%;gap:16px}
+ #panel.craft .tabs{gap:4px}
+ #panel.craft .tabs button,#panel.journal .tabs button{padding:6px 3px;flex:1;min-width:0}
+ #panel .signals{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .outposts{grid-template-columns:1fr}
+ .outposts canvas{width:53px;height:63px}
+ #panel .invite button{min-width:0;padding:7px;font-size:14px}
+ .teammate{gap:7px}
+ .teammate>b{width:22px;height:22px;line-height:20px}
+ #panel.team .teamIntro canvas{width:84px;height:71px}
+ #panel.team h3{font-size:18px}
+ .teamIntro{gap:8px}
+ #panel .teamForm label{font-size:13px;gap:5px}
+ .invite strong{font-size:23px}
+ #panel .teammate .small{font-size:13px}
+ #panel.team .buttonRow{gap:5px}
+ #panel.team .buttonRow button{font-size:14px;padding:8px 9px}
+ #panel.map .destinations{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #panel.map .destinations button{font-size:clamp(11px,3.25vw,15px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #crewDock{top:46%;gap:9px;right:var(--edge)}
+ #crewDock .medallion{width:var(--medal)}
+ #crewDock .medallion span{display:none}
+ #buildBar button{min-width:0;padding:5px 9px}
+ #panel .teamIntro canvas{max-height:51px}
+ #panel .teamIntro{margin:0 0 8px}
+}
+@media(max-height:420px) and (orientation:landscape){
+ #crewDock{display:flex;right:calc(var(--edge) + 150px);top:calc(var(--top) + 23px);gap:7px}
+}
+@media(max-height:420px) and (max-width:740px) and (orientation:landscape){
+ #crewDock{top:51%;right:var(--edge);display:grid;gap:5px}
+ #crewDock .medallion{width:33px}
+}
+@media(max-height:650px) and (orientation:portrait){
+ #crewDock{top:40%;gap:13px}
+}
+.stars,.pairs,.pour,.jugs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:min(100%,217px);margin:14px auto}
+.stars,.pairs{background:#523124;border:3px double #946032;box-shadow:0 2px 5px #3b190b55,inset 0 2px 7px #381f1c99;border-radius:11px;padding:9px}
+.stars{background:#2d354b}
+#panel .body .stars button,#panel .body .pairs button{position:relative;aspect-ratio:1;background:#2123399e;box-shadow:inset 0 2px 4px #190e1673;border:1px solid #f2be714f;border-radius:50%;padding:5px}
+#panel .body .stars button[aria-pressed=true]{background:#70442a;border-color:#ffe1a4;box-shadow:0 0 8px #ffa8228e}
+#panel .body .stars button.hinted{outline:3px solid #aafcce}
+#panel .body .stars button:hover,#panel .body .pairs button:hover{border-color:#ffeaba}
+.stars canvas,.pairs canvas{position:absolute;inset:10%;width:80%;height:80%;object-fit:contain}
+.stars [aria-pressed=false] canvas{filter:grayscale(1);opacity:.47}
+.pairs{width:min(100%,316px);grid-template-columns:repeat(4,minmax(0,1fr))}
+#panel .body .pairs button{background:#475433;border:2px solid #c0a056;border-radius:7px}
+#panel .body .pairs button.opened{background:#f4d693}
+#panel .body .pairs button:disabled{opacity:.6;border-color:#74ad5f}
+.jugs,.pour{width:min(100%,300px);grid-template-columns:1fr 1fr;gap:10px}
+.gauge{margin-top:4px;border:2px solid #563616;border-radius:4px 4px 16px 16px;overflow:hidden;display:flex;flex-direction:column-reverse}
+.gauge i{height:16px;background:#64341521;border-top:1px dashed #59361c88}
+.gauge i.water{background:linear-gradient(#7ecada,#4682a1)}
+.jugs{align-items:end;font-size:14px}
+#panel .wardrobe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(100%,390px);margin:3px auto 7px}
+#panel .wardrobe button{display:flex;min-height:0;flex-direction:column;align-items:center;gap:2px;border:1px solid #9363329e;border-radius:7px;padding:6px 1px 2px;background:#efc8806e;color:#452214;box-shadow:inset 0 0 10px #a26c3744}
+#panel .wardrobe button:hover{background:#f9db9b}
+#panel .wardrobe canvas{display:block;height:clamp(68px,12vh,114px);width:100%;object-fit:contain;filter:drop-shadow(1px 2px 1px #58270747)}
+#panel .wardrobe span{font-weight:800;line-height:1.5;font-size:14px}
+#panel .wardrobe button[aria-pressed=true]{color:#fff0ce;background:var(--role);box-shadow:0 0 0 1px #fff3b6,0 0 0 3px #7a4313,inset 0 -10px 25px #2a150f77;z-index:1}
+#panel .wardrobe button:disabled{opacity:.74;cursor:default}
+#panel .wardrobe button[aria-pressed=true]:disabled{opacity:1}
+#panel .roleNote{font-size:14px;margin:6px auto;color:#6a3a16;text-align:center}
+#panel .partyMode{font-size:13px;font-weight:700;margin:6px auto 12px}
+@media(max-height:680px),(max-width:380px){
+ #panel .wardrobe canvas{height:66px}
+ #panel .wardrobe span{font-size:13px}
+ #panel .roleNote,#panel .partyMode{font-size:13px;margin:5px auto}
+ .teamForm .rule{margin:9px 0}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #panel.team .wardrobe{gap:4px}
+ #panel .wardrobe canvas{height:52px}
+}
+#panel.garden{width:min(525px,100%)}
+.seedpots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.seedpots button{display:flex;flex-direction:column;align-items:center;padding:9px 2px;background:#ffdda85e;color:#502817;border:1px solid #85562599;border-radius:7px}
+.seedpots button:hover:not(:disabled){background:#ffa72a66}
+.seedpots button:disabled{opacity:.69}
+.seedpots canvas{height:clamp(36px,8vh,74px);width:84%;object-fit:contain}
+.seedpots small{font-size:12px;line-height:1.5}
+.meteorQuest{display:flex;align-items:center;gap:10px;border-top:1px dashed #6f3a23a8;padding-top:8px;text-align:left}
+.meteorQuest canvas{width:70px;height:70px;object-fit:contain}
+.body .meteorQuest p{margin:4px 0;font-size:14px}
+#fallCount{display:block;margin:7px auto 0}
+#travelers{display:block;width:114%;height:auto;max-height:35vh;object-fit:contain;margin:-7px -7% 18px;filter:drop-shadow(0 4px 9px #0c0909a3)}
+.intro p{margin-top:13px;color:#ffe2a7;letter-spacing:1px}
+@media(max-height:390px){.intro h1{font-size:43px;margin-bottom:10px}#travelers{max-height:31vh;margin-bottom:12px}}
