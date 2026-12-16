@@ -42,6 +42,7 @@ Fog.Island=(()=>{
     fox:[76,0,0,.95,117],hare:[48,0,0,.96,103],shade:[132,0,0,.93,145]
   };
   const trees=['pine','fir','spruce','birch','snag','maple'];
+  const trunks=new Set([...trees,'peachtree','cinder','stump']);
   const waterholes=[[-2210,1090,255,174],[-1500,-1860,223,160],[1910,-820,320,266],[2700,-520,201,186],[2030,-1570,186,129]];
   const oldBridges=[-1530,-290,1290],bridges=[...oldBridges,-3560,3610];
   const lobes=[
@@ -152,11 +153,19 @@ Fog.Island=(()=>{
       this.objects.push(obj);this.index.put(obj);return obj;
     }
     onTrail(x,y,r=52){return this.paths.each(x,y,r,r,p=>Math.hypot(x-p.x,y-p.y)<r);}
-    obstacle(x,y,margin=0,ignore=-1){
-      return this.index.each(x,y,170+margin,120+margin,o=>o.rx&&o.id!==ignore&&
-        ((x-o.x)/(o.rx+margin))**2+((y-o.y)/(o.ry+margin*.8))**2<1);
+    obstacleAt(x,y){
+      // Walk against the trunk. Keep the original footprints for generation,
+      // construction clearance and the object IDs referenced by old saves.
+      let hit=null;
+      this.index.each(x,y,170,120,o=>{
+        if(!o.rx||Math.abs(x-o.x)>=o.rx||Math.abs(y-o.y)>=o.ry)return false;
+        const scale=trunks.has(o.kind)?.66:1;
+        if(((x-o.x)/o.rx)**2+((y-o.y)/o.ry)**2>=scale*scale)return false;
+        hit=o;return true;
+      });
+      return hit;
     }
-    blocked(x,y){return water(x,y,13)||this.obstacle(x,y);}
+    blocked(x,y){return water(x,y,13)||!!this.obstacleAt(x,y);}
     open(x,y,r=90){
       return (this.legacy?coreBank(x,y):bank(x,y))>r+5&&!this.index.each(x,y,r+160,r+120,o=>
         Math.hypot(x-o.x,(y-o.y)/depth)<r+Math.max(o.rx||0,o.h*.22,25));
@@ -307,5 +316,5 @@ Fog.Island=(()=>{
         this.place('shoal',x+(rx-39)*Math.cos(t),y+(ry-39)*Math.sin(t));
     }
   }
-  return Object.assign(Island,{aspects,landmarks,trees,lobes,coreShore,waterholes,bridges,river,span,bridgeAt,shore,lake,bank,water,biome,at,bay,tide});
+  return Object.assign(Island,{aspects,landmarks,trees,trunks,lobes,coreShore,waterholes,bridges,river,span,bridgeAt,shore,lake,bank,water,biome,at,bay,tide});
 })();

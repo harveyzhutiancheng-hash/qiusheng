@@ -387,9 +387,12 @@ Fog.Scene=(()=>{
       const {x,y,kind,h,flip,pivot}=o,t=this.t,p=s.player;
       if(Fog.isWall(o)){moduleArt(g,o);return;}
       const key=o.sprite||kind,f=sprites.get(key);
-      const front=y>p.y+3&&y-p.y<(kind==='fire'?113:h*pivot+1)&&Math.abs(x-p.x)<h*f.ratio*.41+33;
+      const canopy=Island.trunks.has(kind)&&h>150;
+      const behind=v=>y>v.y&&y-v.y<(kind==='fire'?113:h*pivot+1)&&Math.abs(x-v.x)<h*f.ratio*.41+33;
+      const front=behind(p);
       g.save();
-      if(front&&h>72)g.globalAlpha=.31;
+      if(h>72&&front)g.globalAlpha=canopy?.16:.31;
+      else if(canopy&&opt.people?.some(a=>behind(a.player)))g.globalAlpha=.32;
       if(opt.hover===o.id&&o.id!==undefined){
         g.shadowColor='#ffe176';g.shadowBlur=10;g.shadowOffsetX=0;g.shadowOffsetY=0;
       }

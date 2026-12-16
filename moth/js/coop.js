@@ -268,7 +268,7 @@
     update(dt,drive){
       if(!this.connected)return;
       const app=this.app,g=app.game,s=g.s,p=s.player,now=performance.now();
-      const moving=!!(drive.x||drive.y);
+      const moving=Math.hypot(drive.x,drive.y)>.09;
       if(!app.panel&&!s.down&&!s.sleep&&
         ((moving&&now-this.lastDrive>185)||(now-this.lastDrive>42&&
           (Math.abs(drive.x-this.sent.x)>.015||Math.abs(drive.y-this.sent.y)>.015||!!drive.sprint!==!!this.sent.sprint)))){
@@ -280,16 +280,21 @@
       if(!base)return;
       const live=!g.mariner()&&moving&&!app.panel&&!s.sleep&&!s.down;
       if(live){
-        const len=Math.max(1,Math.hypot(drive.x,drive.y)),speed=174*(s.tailwind>s.time?1.25:1)*(s.look===3?1.1:1)*(drive.sprint?1.4:1)*
-          (s.posts.prairie.lit?1.12:1)*(s.equip.boots?1.18:1)*(g.env.road?1.35:1)*(g.env.mud?.43:1)*(s.heat<15?.77:1)*(s.food<10?.8:1);
+        const before={x:p.x,y:p.y},speed=g.walkSpeed(drive);
+        g.steer(p,drive,speed*dt);
+        // Extrapolate the server position along the same curve as the local
+        // player. Straight-line extrapolation pulls players back into trunks.
         const lead=Math.min(.43,(this.latency+now-this.lastFrame)/1000);
-        const dx=drive.x*speed/len,dy=drive.y*speed/len*Fog.depth;
-        const x=p.x+dt*dx,y=p.y+dt*dy;
-        if(!g.blocked(x,y)){p.x=x;p.y=y;}
-        p.walking=true;p.facing=Fog.direction(dx,dy/Fog.depth);p.travel+=speed*dt;
-        const ahead=base.walking?lead:Math.min(lead,.1);
-        const nx=p.x+(base.x+dx*ahead-p.x)*Math.min(1,dt*5),ny=p.y+(base.y+dy*ahead-p.y)*Math.min(1,dt*5);
+        const ahead={x:base.x,y:base.y},u=1-Math.exp(-dt*5);
+        g.steer(ahead,drive,speed*(base.walking?lead:Math.min(lead,.1)));
+        const nx=p.x+(ahead.x-p.x)*u,ny=p.y+(ahead.y-p.y)*u;
         if(!g.blocked(nx,ny)){p.x=nx;p.y=ny;}
+        const moved=dist(before,p);
+        p.walking=moved>.02;
+        if(p.walking){
+          p.facing=Fog.direction(p.x-before.x,(p.y-before.y)/Fog.depth);
+          p.travel+=moved;
+        }
       }else if(!this.history.length||now-this.lastDrive>420){
         const u=1-Math.exp(-dt*19);
         p.x+=(base.x-p.x)*u;p.y+=(base.y-p.y)*u;p.travel+=(base.travel-p.travel)*u;

@@ -233,7 +233,11 @@
         const dx=Math.abs(point.x-o.x),dy=point.y-o.y;
         const f=Art.sprites.get(o.sprite||o.kind);
         const h=o.h;
-        const half=f?f.ratio*h*.44:49;
+        // A tap on the upper canopy or outer branches should reach the
+        // ground or a resource behind them. Keep the trunk easy to select.
+        const tree=Island.trunks.has(o.kind)&&h>150;
+        if(tree&&dy< -h*.54)continue;
+        const half=tree?o.rx*1.15:f?f.ratio*h*.44:49;
         const extra=touch?14/this.scene.scale:7;
         if(dx>Math.max(23,half)+extra||dy>h*(1-o.pivot)+extra||dy< -h*o.pivot-extra)continue;
         const nx=dx/(half+extra),ny=Math.abs(dy+h*(o.pivot-.5))/(h*.56+extra);
@@ -328,7 +332,11 @@
         if(e.pointerId!==this.pointer)return;
         const r=pad.getBoundingClientRect(),x=e.clientX-r.x-r.width*.5,y=e.clientY-r.y-r.height*.5;
         const max=r.width*.3,d=Math.hypot(x,y);
-        this.pad={x:x/Math.max(d,max),y:y/Math.max(d,max),sprint:d>r.width*.57};
+        // Enter the sprint ring before the thumb leaves the pad. Leave it
+        // farther in so small movements at the edge do not toggle sprint.
+        const sprint=d>r.width*(this.pad.sprint?.36:.41);
+        this.pad=d<max*.09?{x:0,y:0}:{x:x/Math.max(d,max),y:y/Math.max(d,max),sprint};
+        pad.classList.toggle('sprinting',sprint);
         $('stick').style.transform='translate('+max*this.pad.x+'px,'+max*this.pad.y+'px)';
       };
       pad.onpointerdown=e=>{this.pointer=e.pointerId;pad.setPointerCapture(e.pointerId);steer(e);};
@@ -337,6 +345,7 @@
     }
     clearStick(){
       this.pointer=null;this.pad={x:0,y:0};$('stick').style.transform='';
+      $('pad').classList.remove('sprinting');
     }
     clearInput(){this.key.clear();this.clearStick();}
     drive(){
@@ -360,7 +369,12 @@
         if(this.net.active)this.net.update(dt,this.panel?{x:0,y:0}:this.drive());
         if(!this.panel){
           const drive=this.drive();
-          if(!this.net.active)for(let left=dt;left>0&&!this.panel;left-=1/30)g.tick(Math.min(1/30,left),drive);
+          if(!this.net.active&&dt>0){
+            // At 30 fps a 33.4 ms frame used to end with an almost empty
+            // tick, switching the moving character back to the idle pose.
+            const steps=Math.ceil(dt*30);
+            for(let i=0;i<steps&&!this.panel;i++)g.tick(dt/steps,drive);
+          }
           if(this.placing&&this.ghost)this.aim(this.ghost);
           this.render(dt);
         }else if(this.dirty)this.render(0);

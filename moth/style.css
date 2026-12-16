@@ -127,6 +127,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;border:1px sol
  #pad::before,#pad::after{position:absolute;content:'';inset:8% 49%;background:#ffe4b069;clip-path:polygon(50% 0,100% 14%,0 14%,50% 0,50% 100%,0 86%,100% 86%,50% 100%);transform:scaleX(7)}
  #pad::after{transform:rotate(90deg) scaleX(7)}
  #stick{position:absolute;width:44%;height:44%;top:28%;left:28%;background:radial-gradient(ellipse at 37% 30%,#875839cc,#2f1a0ac2);border-radius:50%;border:2px solid #dcb479ad;box-shadow:0 2px 0 #241104b9,0 2px 6px #1b0d07a9}
+ #pad.sprinting{box-shadow:0 0 0 2px #522e18,inset 0 0 0 3px #ffe49a,inset 0 0 15px #ffae3973,0 0 12px #f6a72d80}
+ #pad.sprinting #stick{border-color:#fff0af;box-shadow:0 2px 2px #281004a8,0 0 11px #ffba36}
  #touchAction{display:block;grid-area:action;width:72px}
  #torch{grid-area:torch;width:55px;justify-self:end}
  #tools{bottom:calc(var(--bottom) + var(--slot) + 25px);right:var(--edge);display:grid;grid-template-areas:'. torch' 'pulse action';gap:7px;align-items:flex-end}

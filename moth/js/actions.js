@@ -116,33 +116,50 @@
       this.route=route;this.goal={x:pos.x,y:pos.y,id:o?.id};
       s.started=true;
     },
+    walkSpeed(drive){
+      const s=this.s;
+      return 216*(s.tailwind>s.time?1.25:1)*(s.look===3?1.1:1)*(s.posts.prairie.lit?1.12:1)*
+        (this.env.road?1.35:1)*(this.env.mud?.6:1)*(s.equip.boots?1.18:1)*
+        (s.heat<15?.77:1)*(s.food<10?.8:1)*(drive.sprint?1.4:1);
+    },
+    // One movement solver for keyboard, analog stick and network prediction.
+    // Only the supplied position changes, so prediction never consumes
+    // food, cancels a job or modifies the authoritative snapshot.
+    steer(p,drive,distance){
+      const len=Math.hypot(drive.x,drive.y);
+      if(len<=.09||distance<=0)return;
+      const stride=distance*Math.min(len,1),steps=Math.ceil(stride/3),step=stride/steps;
+      const dx=drive.x/len*step,dy=drive.y/len*step*depth;
+      for(let i=0;i<steps;i++){
+        const x=p.x+dx,y=p.y+dy;
+        if(!this.blocked(x,y)){p.x=x;p.y=y;continue;}
+        const o=this.world.obstacleAt(x,y);
+        if(o){
+          // Compute the ellipse tangent in ground coordinates. Even a
+          // head-on approach can follow the rim without stepping inside.
+          const nx=(p.x-o.x)/(o.rx*o.rx),ny=(p.y-o.y)*depth/(o.ry*o.ry);
+          // Measure which side of the approach line we are on. The offset
+          // is independent of frame length. Resolve a near-centred hit the
+          // same way after the server rounds positions to two decimals.
+          const offset=drive.y*(p.x-o.x)-drive.x*(p.y-o.y)/depth;
+          const side=offset<-.5*len?-1:1;
+          const travel=side*step*.94/(Math.hypot(nx,ny)||1);
+          const tx=p.x-ny*travel,ty=p.y+nx*travel*depth;
+          if(!this.blocked(tx,ty)){p.x=tx;p.y=ty;continue;}
+        }
+        // Shorelines and constructed walls still stop a head-on approach.
+        if(dx&&!this.blocked(x,p.y))p.x=x;
+        else if(dy&&!this.blocked(p.x,y))p.y=y;
+        else break;
+      }
+    },
     move(dt,drive){
-      const s=this.s,p=s.player;
-      let x=drive.x,y=drive.y,len=Math.hypot(x,y);
-      const speed=174*(s.tailwind>s.time?1.25:1)*(s.look===3?1.1:1)*(s.posts.prairie.lit?1.12:1)*(this.env.road?1.35:1)*(this.env.mud?.43:1)*(s.equip.boots?1.18:1)*(s.heat<15?.77:1)*(s.food<10?.8:1)*(drive.sprint?1.4:1);
+      const s=this.s,p=s.player,speed=this.walkSpeed(drive);
       const before={x:p.x,y:p.y};
       let arrived=null;
-      if(len>.09){
+      if(Math.hypot(drive.x,drive.y)>.09){
         this.halt();this.clearJob();
-        x/=Math.max(1,len);y/=Math.max(1,len);
-        const move=dt*speed,steps=Math.ceil(move/3);
-        const dx=x*move/steps,dy=y*move/steps*depth;
-        for(let i=0;i<steps;i++){
-          if(!this.blocked(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;}
-          else if(dx&&!this.blocked(p.x+dx,p.y))p.x+=dx;
-          else if(dy&&!this.blocked(p.x,p.y+dy))p.y+=dy;
-          else {
-            // Walking tangentially along a tree trunk feels better than getting
-            // stuck on a one-pixel corner. Try the least deflected step first.
-            const sgn=Math.abs(x)>Math.abs(y)?Math.sign(y)||1:-Math.sign(x)||1;
-            const perpendicular=move/steps*.7*sgn;
-            for(const side of [1,-1]){
-              const tx=p.x+dx*.35-y*perpendicular*side;
-              const ty=p.y+dy*.35+x*perpendicular*side*depth;
-              if(!this.blocked(tx,ty)){p.x=tx;p.y=ty;break;}
-            }
-          }
-        }
+        this.steer(p,drive,dt*speed);
       }else if(this.route.length){
         let remaining=dt*speed;
         while(this.route.length&&remaining>0){

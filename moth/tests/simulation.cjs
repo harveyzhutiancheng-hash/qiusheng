@@ -84,6 +84,53 @@ test('idle start, first action and interrupted harvest',()=>{
   collect(g,o);assert.equal(g.qty('wood'),4);
   assert.notEqual(o.id,closest(g,'drift').id);
 });
+test('walking, route following and sprinting share the same ground speed and terrain rules',()=>{
+  const g=new Journey(13957),s=g.s,p=s.player;
+  const right={x:1,y:0},speed=g.walkSpeed(right);
+  assert.equal(speed,216);
+  const reset=()=>{g.halt();Object.assign(p,{x:0,y:0,travel:0});};
+  g.move(.5,right);assert(Math.abs(p.x-speed/2)<.01);
+  reset();g.move(.5,{x:.5,y:0});assert(Math.abs(p.x-speed/4)<.01);
+  reset();g.move(.5,{...right,sprint:true});assert(Math.abs(p.x-1.4*speed/2)<.01);
+  reset();g.go({x:410,y:0});g.move(.5,{x:0,y:0});assert(Math.abs(p.x-speed/2)<.01);
+  reset();g.move(.3,{x:-1,y:1});assert(Math.abs(p.travel-.3*speed)<.01);
+  const bog=g.world.objects.find(o=>o.kind==='bog'&&Island.biome(o.x,o.y)==='fen');
+  reset();Object.assign(p,{x:bog.x,y:bog.y});
+  g.env=g.weather();assert(g.env.mud);assert.equal(g.walkSpeed(right),speed*.6);
+  // Sprint straight at the unbridged river. Stop on the bank, with no
+  // walking animation or extra sprint cost after hitting the water.
+  reset();g.env=g.weather();
+  g.move(3,{...right,sprint:true});
+  const x=p.x,food=s.food;
+  assert(x>500&&x<Island.river(0)&&!g.blocked(x,p.y));
+  g.move(.1,{...right,sprint:true});
+  assert(!p.walking);assert.equal(p.x,x);assert.equal(s.food,food);
+});
+test('a held direction steers around solid trunks, including centred hits at different tick rates',()=>{
+  const g=new Journey(13957),p=g.s.player;
+  const pine=g.world.objects.find(o=>o.kind==='pine'&&o.x===-768&&o.y===-51);
+  assert(g.blocked(pine.x,pine.y));assert(!g.blocked(pine.x+pine.rx*.8,pine.y));
+  Object.assign(p,{x:pine.x-117,y:pine.y});
+  for(let i=0;i<45;i++){
+    g.move(1/30,{x:1,y:0});
+    assert(p.walking&&!g.blocked(p.x,p.y));
+  }
+  assert(p.x>pine.x+130);
+  // The server rounds to hundredths. The predicted copy can start on
+  // either side of the same centreline by a small fraction of a pixel.
+  const spruce=g.world.objects.find(o=>o.kind==='spruce'&&o.x===476&&o.y===157);
+  let landing;
+  for(const [rate,error] of [[20,0],[30,-.001],[60,.001],[120,-.001]]){
+    Object.assign(p,{x:spruce.x+error,y:283});
+    for(let i=0;i<rate*1.5;i++){
+      g.move(1/rate,{x:0,y:-1});
+      assert(p.walking&&!g.blocked(p.x,p.y));
+    }
+    assert(p.y<60);
+    if(landing)assert(dist(p,landing)<2,'prediction disagreed with the server at '+rate+' Hz');
+    else landing={...p};
+  }
+});
 test('wood, bedding and food survive JSON roundtrip, including the next random roll',()=>{
   const g=new Journey(8722),s=g.s;
   collect(g,'root');collect(g,'grass');tick(g,5);
@@ -253,6 +300,8 @@ test('complete voyage from a new save with only normal actions and the default s
   g.light();collect(g,crystal);arrive(g,w.arch);
   if(g.env.hour<19)tick(g,(19.1-g.env.hour)*hour);
   assert(g.offer(w.arch));home();g.light();
+  // A quicker trip can bring us home before the full 72 dry seconds.
+  for(let i=0;i<120&&g.node(rack).dry.some(n=>n>0);i++)tick(g,.5);
   arrive(g,rack);arrive(g,rack);assert.equal(g.qty('dried'),2);
   if(!g.env.low||g.env.hour>20){
     if(g.env.hour>15)tick(g,(24-g.env.hour+5.1)*hour);

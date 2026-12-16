@@ -168,6 +168,29 @@ def basics(browser):
     print('keyboard, mouse, gathering, construction, chest, map, save and restart passed',flush=True)
 
 
+def forest_walk(browser):
+    p=page(browser)
+    # The upper branches cover this patch of ground in the starting grove.
+    pos=p.evaluate('view.project(476,-64)')
+    p.mouse.click(pos['x'],pos['y'])
+    check(p,"g.goal && g.goal.id===undefined && !app.panel")
+    p.evaluate('advance(3.4)')
+    check(p,"!g.goal && !app.panel && Math.abs(s.player.x-476)<2 && Math.abs(s.player.y+64)<2")
+    p.keyboard.down('s')
+    for delta in [33.3,33.4,33.3,33.4,33.3,33.4]:
+        p.evaluate("ms=>gameFrame(app.clock+ms)",delta)
+        check(p,'s.player.walking && !blocked()')
+    p.evaluate('advance(1.65)')
+    p.keyboard.up('s')
+    check(p,'s.player.y>200 && !blocked()')
+    pos=p.evaluate("project(w.objects.find(o=>o.kind==='spruce'&&o.x===476&&o.y===157))")
+    p.mouse.click(pos['x'],pos['y'])
+    p.evaluate('advance(.6)')
+    check(p,"app.panel==='craft' && app.pages.detail==='saw'")
+    p.close()
+    print('canopy taps, walking around a trunk and selecting the tree passed',flush=True)
+
+
 def touch_scene(browser):
     p=page(browser,(375,812),True)
     target(p,'root')
@@ -196,11 +219,17 @@ def touch_scene(browser):
     session=p.context.new_cdp_session(p)
     pos={'x':pad['x']+pad['width']*.85,'y':pad['y']+pad['height']/2,'id':1}
     session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[pos]})
+    check(p,"!app.drive().sprint")
+    for fraction,expected in [(.94,True),(.88,True),(.82,False),(.95,True)]:
+        pos['x']=pad['x']+pad['width']*fraction
+        session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[pos]})
+        assert p.evaluate("!!app.drive().sprint")==expected
+        assert p.evaluate("document.querySelector('#pad').classList.contains('sprinting')")==expected
     p.evaluate('advance(.4)')
     session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
     p.evaluate('advance(.1)')
     assert p.evaluate("s.player.x")>start+24
-    check(p,"!s.player.walking")
+    check(p,"!s.player.walking && !document.querySelector('#pad').classList.contains('sprinting')")
     act(p,'lamp')
     act(p,'pulse')
     check(p,"s.lantern&&s.pulse===6")
@@ -361,6 +390,10 @@ def voyage(browser):
     check(p,'s.quests.lens')
     visit('home')
     p.keyboard.press('l')
+    p.evaluate("""()=>{
+      const rack=g.node(target('rack'));
+      for(let i=0;i<120&&rack.dry.some(n=>n>0);i++)step(.5);
+    }""")
     visit('rack','rack')
     check(p,"g.qty('dried')===2")
     p.evaluate("""()=>{
@@ -411,6 +444,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(channel='chrome',headless=True)
     try:
         basics(b)
+        forest_walk(b)
         touch_scene(b)
         independent_modes(b)
         restricted_storage(b)
